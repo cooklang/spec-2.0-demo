@@ -1,0 +1,101 @@
+= Filling
+1    `Soak` dried porcini in hot water in a small bowl for 15 minutes.
+       at small bowl (named)
+       NEW small bowl
+       PUSH dried porcini 10 g → small bowl
+       PUSH hot water 100 g → small bowl (hidden: not on the shopping list)
+       APPLY soak (combine; leaves it rehydrated) · 15 min
+       SPLIT small bowl by phase: “soaked porcini” (solids) + “soaking liquid” (liquid)
+       ABSORB 20 g of hot water into “soaked porcini” (80 g of liquid is left, as the recipe says)
+2a   `Melt medium` butter in a frying pan over medium heat and
+       at frying pan (named)
+       NEW frying pan
+       PUSH butter 15 g → frying pan
+       APPLY melt (transform; leaves it melted) · heat medium
+2b   `fry` garlic until golden.
+       at frying pan (line)
+       PREP garlic: halved (from its note)
+       PUSH garlic 4 g → frying pan
+       APPLY fry (transform; leaves it fried) · until golden [visual]
+3a   `Add` chestnut mushrooms and the soaked porcini and
+       at frying pan (line)
+       TRANSFER soaked porcini 30 g: small bowl → frying pan
+       PREP chestnut mushrooms: sliced (from its note)
+       PUSH chestnut mushrooms 100 g → frying pan
+       APPLY add (transfer)
+3b   `fry` for 5 minutes until browned.
+       at frying pan (line)
+       APPLY fry (transform; leaves it fried) · 5 min · until browned [visual]
+4    `Pour` in dry white wine and let it bubble until evaporated.
+       at frying pan (line)
+       PUSH dry white wine 30 g → frying pan
+       APPLY pour (transfer) · until evaporated [mass ratio]
+       EVAPORATE dry white wine: 30 g → 0.6 g, 20 kcal of alcohol gone
+       LABEL frying pan → “filling”
+5a   `Discard` the garlic and
+       at frying pan (ref)
+       STAYS garlic 4 g (already in frying pan)
+       APPLY discard (discard)
+       DISCARD garlic 4 g from frying pan
+5b   `set aside` the filling on a plate.
+       at plate (named)
+       NEW plate
+       TRANSFER filling 100 g: frying pan → plate
+       APPLY set aside (wait)
+= Omelette
+6    `Beat` eggs with salt in a bowl.
+       at bowl (named)
+       NEW bowl
+       PUSH eggs 145 g → bowl
+       PUSH salt 0.5 g → bowl
+       APPLY beat (combine; leaves it beaten)
+       LABEL bowl → “beaten eggs”
+7a   `Melt medium-high` butter in the frying pan over medium-high heat,
+       at frying pan (named)
+       PUSH butter 10 g → frying pan
+       APPLY melt (transform; leaves it melted) · heat medium-high
+7b   `pour` the beaten eggs into the pan and
+       at frying pan (line)
+       TRANSFER beaten eggs 146 g: bowl → frying pan
+       APPLY pour (transfer)
+7c   `cook` for 2 minutes until just set.
+       at frying pan (line)
+       APPLY cook (transform; leaves it cooked) · 2 min · until just set [unclassified]
+8a   `Discard` the soaking liquid,
+       at small bowl (ref)
+       STAYS soaking liquid 80 g (already in small bowl)
+       APPLY discard (discard)
+       DISCARD hot water 80 g from small bowl
+8b   `spoon` the filling over one half and
+       at frying pan (line)
+       TRANSFER filling 100 g: plate → frying pan
+       APPLY spoon (transfer)
+8c   `fold` the other half over it.
+       at frying pan (line)
+       APPLY fold (combine; leaves it folded)
+9a   `Transfer` to a serving plate and
+       at serving plate (named)
+       NEW serving plate
+       TRANSFER the work so far (dried porcini, butter, chestnut mushrooms and 3 more): frying pan → serving plate
+       APPLY transfer (transfer)
+9b   `serve` with flat-leaf parsley.
+       at serving plate (line)
+       PREP flat-leaf parsley: chopped (from its note)
+       PUSH flat-leaf parsley 2 g → serving plate
+       APPLY serve (sink)
+       SINK serving plate: served
+       LABEL serving plate → “omelette”
+
+LEDGER
+  dried porcini                     10 g    24 g    30 kcal  rehydrated → cooked → folded       in the dish · estimated
+  hot water                        100 g    80 g     0 kcal  -                                  thrown away at 8a · as written
+  butter                            15 g    15 g   108 kcal  melted → fried → folded            in the dish · as written
+  garlic                             4 g     4 g     6 kcal  halved → fried                     thrown away at 5a · estimated
+  chestnut mushrooms               100 g    60 g    22 kcal  sliced → fried → folded            in the dish · estimated
+  dry white wine                    30 g   0.6 g     4 kcal  boiled off                         in the dish · estimated
+  eggs                             145 g   145 g   208 kcal  beaten → cooked → folded           in the dish · estimated
+  salt                             0.5 g   0.5 g     0 kcal  beaten → cooked → folded           in the dish · as written
+  butter                            10 g    10 g    72 kcal  melted → cooked → folded           in the dish · as written
+  flat-leaf parsley                  2 g     2 g     1 kcal  chopped                            in the dish · as written
+
+DISH omelette in serving plate: 257 g, 444 kcal; per serving (1): 444 kcal; per 100 g: 173 kcal

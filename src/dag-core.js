@@ -186,7 +186,7 @@
 
   function stepCellHTML(node, extraCls, place, hue, light, edge) {
     const title = esc(node.raw.replace(/\s+/g, ' '));
-    return '<div class="cell step ' + extraCls + '" style="' + place + ';--h:' + hue + ';--l:' + light + '%" title="' + title + '">' +
+    return '<div class="cell step ' + extraCls + '" data-step="' + (node.index + 1) + '" style="' + place + ';--h:' + hue + ';--l:' + light + '%" title="' + title + '">' +
       '<div class="txt"><span class="no">' + (node.index + 1) + '</span>' + stepTextHTML(node) + productTag(node) + (edge || '') + '</div>' +
       (extraCls.includes('spine') ? '' : '<div class="chev"></div>') + '</div>';
   }
@@ -260,7 +260,7 @@
     const parts = [];
     const g = a.graph;
     if (g.setup.length) {
-      parts.push('<div class="setup">' + g.setup.map(s => '<div class="setup-row"><span class="no">' + (s.index + 1) + '</span>' + stepTextHTML(s) + '</div>').join('') + '</div>');
+      parts.push('<div class="setup">' + g.setup.map(s => '<div class="setup-row" data-step="' + (s.index + 1) + '"><span class="no">' + (s.index + 1) + '</span>' + stepTextHTML(s) + '</div>').join('') + '</div>');
     }
     let main = null;
     if (g.root) {

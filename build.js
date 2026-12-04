@@ -1,4 +1,4 @@
-// node build.js  ->  index.html: src/template.html + src/dag-core.js + every recipe under recipes/, inlined.
+// node build.js  ->  index.html: src/template.html + the scripts in src/ + every recipe under recipes/, inlined.
 // The result is one static file: open it from disk or serve it with GitHub Pages.
 const fs = require('fs'), path = require('path');
 const here = __dirname;
@@ -23,6 +23,9 @@ const page = fs.readFileSync(path.join(here, 'src', 'template.html'), 'utf8')
   .replace('/*__WASM_GLUE__*/', () => script(glue))
   .replace('/*__PARSER__*/', () => script(read('src', 'parser.js')))
   .replace('/*__ADAPTER__*/', () => script(read('src', 'adapter.js')))
+  .replace('/*__TABLES__*/', () => script(read('src', 'tables.js')))
+  .replace('/*__MACHINE__*/', () => script(read('src', 'machine.js')))
+  .replace('/*__MACHINE_VIEW__*/', () => script(read('src', 'machine-view.js')))
   .replace('/*__WASM_B64__*/', () => wasm)
   .replace('/*__CORE__*/', () => script(core))
   .replace('/*__RECIPES__*/[]', () => json);

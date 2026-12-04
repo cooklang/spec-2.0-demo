@@ -18,6 +18,10 @@ It is one static file (about 2 MB, most of it the parser) and works offline, exc
 for the web fonts. Pick a recipe, switch its choices, or press *Edit source* and
 type: the chart redraws as you go.
 
+Under the chart the same recipe runs on a small [stack machine](#the-stack-machine):
+step through it and watch each container fill, each ingredient change state, and the
+weight and kcal follow along.
+
 ## The syntax in one recipe
 
 ```cooklang
@@ -88,6 +92,60 @@ graph, and marked `RENDERER` in `src/adapter.js` and `src/dag-core.js`:
 3. A branch fed only by something already drawn keeps that thing's colour, so the egg
    whites stay the colour of the eggs.
 
+## The stack machine
+
+The second board on the page is a sketch. **No proposal defines it.** It is there to
+show what the marks are enough for once a program stops drawing a recipe and starts
+running it.
+
+- **Every container is a stack.** `#frying pan{}` makes one the first time it is named.
+  Tools, appliances and paper hold nothing.
+- **The recipe runs one clause at a time.** A clause is a backtick action and the tokens
+  after it, so `` `Melt` @butter{} … and `fry` @garlic{} `` is two. The machine reads
+  tokens and actions only, never the prose.
+- **Each clause becomes ops:** `NEW` a container, `PUSH` an ingredient, `TRANSFER` a
+  product, `APPLY` the action, `LABEL` or `SPLIT` what it made, `DISCARD`, `WAIT`, `SINK`.
+- **Which step feeds which is not decided by the machine.** It takes the inputs of every
+  step from the parser's graph, the same one the chart draws.
+- **A verb table says what an action does:** combine, transform, transfer, discard, wait
+  or serve, and the state it leaves (melted, beaten, baked). That is the list of
+  transformations each ingredient goes through.
+- **Where a clause happens:** in the container it names; else where the first product
+  it names is; else where its line of steps was working; else in a container the machine
+  makes and reports. What the line was working on moves along with it.
+- **`-> name` labels the stack; `-> a + b` splits it,** by the parts of one ingredient
+  (eggs into yolks and whites) or into solids and liquid. With no table entry to go by,
+  the machine says so and does not guess.
+- **The ledger follows the weight** through cooking yields, what boils off (`~{evaporated}`),
+  what is soaked up, and what is drained or thrown away, and adds up the dish.
+
+**Every number is made up.** `src/tables.js` holds the verb table, the cookware words and
+about 230 ingredients with rough kcal, densities, unit weights and yields, enough for the
+recipes here. They show the mechanism. They are not nutrition data.
+
+### What running the recipes shows about the rules
+
+- **Rule 9's cost becomes physical.** In *Handmade Pasta Carbonara* the egg mix carries on
+  from the guanciale step, so the machine moves the guanciale into the bowl with the eggs.
+- **Rule 25 takes food back out.** *Carbonara*'s `@&eggs{3}` takes three of the four eggs
+  out of the pasta dough. *Mushroom Risotto*'s `@&butter{30%g}` asks for 30 g of the 20 g
+  already in the pan. Both were written to mean more.
+- **A container can join what the graph keeps apart.** *Giardiniera* pours the brine into
+  `#&pint jars{}`, where the spiced vegetables already are. The chart lists them under
+  *also makes*, because the step names the jars and not what is in them. *Ratatouille*
+  does the same with "la même sauteuse". The machine reports both.
+- **There is no way to take one thing back out of a product.** *Mushroom Omelette* discards
+  the garlic after the pan was named `filling`; rule 23 asks for `@&filling{}` instead,
+  which would throw the filling away.
+- **Without backtick actions a step only moves things.** The tart from proposal 0027 has
+  none. "Fill the `@&shell{}` with the `@&curd{}`" then reads as adding the shell to the
+  curd, and the shell ends up in the saucepan.
+- **Two products from one step need a table.** `-> yolks + whites` works because the egg
+  row lists its parts; `-> a + b` on anything else works only when one is solid and the
+  other liquid.
+- **A product's amount can disagree with what went in.** The 0027 tart says `curd{600%g}`;
+  its ingredients weigh 541 g by the tables.
+
 ## What the drawings show about the rules
 
 Drawing every example is a cheap way to test a proposal. These came out of it:
@@ -120,12 +178,21 @@ vendor/                the parser: cooklang-rs spec-2.0 built to wasm (see vendo
 src/parser.js          loads the wasm and calls Parser.parse_spec2
 src/adapter.js         turns the parser's recipe and graph into steps and boxes to draw
 src/dag-core.js        layout and drawing; no DOM, runs in node and the browser
+src/machine.js         the stack machine: a run of the parser's recipe and graph as ops,
+                       stacks and a ledger; no DOM
+src/tables.js          what the machine looks up: verbs, cookware words, units,
+                       ingredients (every number is illustrative)
+src/machine-view.js    the stepper, the ledger and the machine's reports as HTML
 src/template.html      the page: styles, controls, panels
-recipes/demo/          Pancakes, and the tart from proposal 0027 with its own table
+recipes/demo/          Pancakes, an omelette that uses every op of the machine, and the
+                       tart from proposal 0027 with its own table
 recipes/examples/      spec 2.0 example recipes (choices, sub-recipes, Russian, French)
 recipes/pack/          recipes from an AI-written pack, converted by hand
 recipes/bases/         shortcrust and chicken stock, referenced by other recipes
 test/sweep.js          npm test: every recipe under every choice and toggle
+test/machine.js        npm test: the machine on the same runs; what reaches the dish
+                       against the graph; half-typed source; the omelette op by op
+                       against test/golden/ (--update rewrites it)
 test/graphs.js         node test/graphs.js [name]: each recipe's graph and reports
 test/parity.js         npm run parity: the parser's graphs, dishes, by-products and swaps
                        against the first JS reading
@@ -143,13 +210,19 @@ GitHub serves `index.html` and `og.png` from `main` with Pages, so pushing publi
 
 `CookParser.parse(source, selection)` returns the parser's JSON,
 `CookAdapter.analyse(json)` the steps and boxes, and `CookDag.renderHTML(analysis)` the
-chart. A selection looks like
+chart. `CookMachine.run(json, CookTables)` returns the clauses with their ops and a
+snapshot of every stack, the ledger and the reports; `CookMachine.text(run)` prints it. A selection looks like
 `{ choices: { pastry: 'shop-bought' }, toggles: { vegetarian: true } }`.
 
 ## Not done
 
 Scaling, unit conversion, a Gantt chart or a plan for two cooks, `.menu` files, and
 drawing a product used by two later steps as a real fork (it is a "from step N" row).
+The machine is JavaScript on top of the parser's JSON, not part of the parser. It runs
+optional actions (`` `Garnish?` ``) as if they were on, reads verb-first languages only
+(a German "Zwiebeln `hacken`" would hang the onions on the wrong action), and knows
+nothing about sub-recipes beyond their name.
+
 The parser branch is a draft that tracks the proposals and is not released. Not there
 yet:
 

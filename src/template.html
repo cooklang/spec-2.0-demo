@@ -196,6 +196,81 @@ button[aria-pressed="true"] { background: var(--line); color: #fff; border-color
 details.notes summary { cursor: pointer; color: var(--board-soft); font-size: 13px; }
 details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
 
+/* ---- the stack machine: a stepper over containers drawn as open vessels, then the ledger ---- */
+.machine h2 { font-size: clamp(21px, 2.4vw, 27px); }
+.machine > *, .bench > * { min-width: 0; }
+.machine h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; margin: 0 0 4px; }
+.machine .lead { margin: 6px 0 0; max-width: 80ch; font-size: 14px; color: var(--board-soft); }
+.machine .lead b { color: var(--board-ink); font-weight: 600; }
+.machine .hint { margin: 0 0 10px; font-size: 13px; color: var(--board-soft); }
+button:disabled { opacity: .45; cursor: default; }
+.stepper { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.stepper input[type=range] { flex: 1 1 180px; min-width: 120px; accent-color: var(--accent); }
+.stepper .count { font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); white-space: nowrap; }
+.now { display: flex; gap: 10px; align-items: baseline; font-size: 17px; line-height: 1.35; }
+.now .cid { flex: none; font-family: var(--font-mono); font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--line); color: #fff; }
+.now .act { font-weight: 700; }
+.meta-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); }
+.meta-line .sec { text-transform: uppercase; letter-spacing: .08em; }
+.meta-line b { color: var(--board-ink); font-weight: 500; }
+.bench { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); gap: 20px; margin-top: 16px; align-items: start; }
+@media (max-width: 860px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.stacks { display: flex; flex-wrap: wrap; gap: 14px 12px; align-items: flex-end; }
+.stack { flex: 1 1 180px; max-width: 300px; min-width: 0; display: flex; flex-direction: column; }
+.stack ul, .stack .none { order: 1; margin: 0; list-style: none; min-height: 40px;
+  border: 2px solid var(--board-soft); border-top-color: transparent; border-radius: 3px 3px 14px 14px; background: var(--board); padding: 8px 8px 9px; }
+.stack ul { display: flex; flex-direction: column-reverse; gap: 4px; }   /* first in sits at the bottom */
+.stack .none { display: grid; place-items: center; font-size: 12.5px; font-style: italic; color: var(--board-soft); }
+.stack.here ul, .stack.here .none { border-color: var(--accent); border-top-color: transparent; }
+.stack.unnamed ul, .stack.unnamed .none, .stack.empty .none { border-style: dashed; border-top-color: transparent; }
+.stack.bin ul { border-style: dotted; border-top-color: transparent; border-color: var(--err); border-top-color: transparent; }
+.stack h4 { order: 3; margin: 6px 2px 0; font-family: var(--font-mono); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.stack.here h4 { color: var(--accent); }
+.stack .badge { text-transform: none; letter-spacing: 0; font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--rule); color: var(--board-soft); }
+.stack .badge.heat { border-color: var(--warn); color: var(--warn); }
+.stack .called { order: 0; margin: 0 2px 4px; font-family: var(--font-mono); font-size: 12px; }
+.stack .called::before { content: "→ "; color: var(--board-soft); }
+.stack .sum { order: 2; margin: 3px 4px 0; text-align: right; font-family: var(--font-mono); font-size: 11.5px; color: var(--board-soft); }
+.it { padding: 4px 8px 5px 10px; border-radius: 5px; font-size: 13.5px; line-height: 1.3; background: color-mix(in srgb, var(--board-ink) 7%, transparent); }
+.it.liquid { background: color-mix(in srgb, #3f8fd0 20%, transparent); }
+.it .g { font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); }
+.it .st { display: block; font-size: 12px; color: var(--board-soft); }
+.it .chg { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; padding: 0 4px; border-radius: 3px; border: 1px solid currentColor; vertical-align: 1px; }
+.it.new { box-shadow: inset 3px 0 0 var(--accent); } .it.new .chg { color: var(--accent); }
+.it.moved { box-shadow: inset 3px 0 0 var(--line); } .it.moved .chg { color: var(--board-soft); }
+.it.changed, .it.named { box-shadow: inset 3px 0 0 var(--warn); } .it.changed .chg, .it.named .chg { color: var(--warn); }
+.ops { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; }
+.ops li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; align-items: baseline; }
+.op { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .05em; padding: 1px 0; text-align: center; border-radius: 4px; border: 1px solid currentColor; color: var(--board-soft); }
+.op-push, .op-new { color: var(--accent); } .op-transfer, .op-repeat, .op-stays { color: var(--board-ink); }
+.op-apply, .op-wait, .op-sink { color: var(--board-ink); background: color-mix(in srgb, var(--board-ink) 9%, transparent); border-color: transparent; }
+.op-discard, .op-evaporate { color: var(--err); } .op-split, .op-label, .op-absorb, .op-bind { color: var(--warn); }
+.ledger { overflow-x: auto; }
+.lhead, .lrow summary { display: grid; grid-template-columns: minmax(150px, 1.4fr) 62px 62px 50px minmax(150px, 1.7fr) minmax(140px, 1.2fr) 86px; gap: 10px; align-items: baseline; min-width: 800px; padding: 6px 8px; }
+.lhead { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--board-soft); }
+.lrow { border-top: 1px solid var(--rule); font-size: 13.5px; }
+.lrow summary { list-style: none; cursor: pointer; }
+.lrow summary::-webkit-details-marker { display: none; }
+.lrow summary:hover, .lrow[open] summary { background: color-mix(in srgb, var(--board-ink) 5%, transparent); }
+.lrow summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.c-num { text-align: right; font-family: var(--font-mono); font-size: 12.5px; }
+.c-states, .c-ends { font-size: 13px; }
+.c-conf { font-family: var(--font-mono); font-size: 11px; color: var(--board-soft); }
+.conf-estimated { color: var(--warn); } .conf-incomplete, .conf-no-kcal { color: var(--err); }
+.lrow.ends-discarded .c-ends { color: var(--err); } .lrow.ends-split summary { opacity: .6; }
+.lrow.ends-by-product .c-ends, .lrow.ends-left .c-ends { color: var(--warn); }
+.ledger .tag { background: transparent; border: 1px solid var(--rule); color: var(--board-soft); }
+.trail { margin: 2px 8px 12px 18px; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
+.trail th { text-align: left; font-family: var(--font-mono); font-weight: 500; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--board-soft); padding: 2px 14px 2px 0; }
+.trail td { padding: 2px 14px 2px 0; vertical-align: top; }
+.trail td:first-child { font-family: var(--font-mono); }
+.dish-line { margin: 12px 8px 0; font-size: 15px; }
+.dish-line .why { color: var(--board-soft); font-size: 13px; }
+/* the step the machine is on, marked in the chart above */
+.cell.step.on-machine { box-shadow: inset 0 0 0 3px var(--accent); }
+.setup-row.on-machine { border-color: var(--accent); border-style: solid; }
+
 @media (max-width: 640px) {
   .controls { margin-left: 0; }
   .plate { padding-top: 20px; }
@@ -224,6 +299,29 @@ details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
 
   <article class="plate" id="plate"></article>
 
+  <section class="plate machine" id="machine" aria-labelledby="machine-title">
+    <div>
+      <h2 id="machine-title">The same recipe on a stack machine</h2>
+      <p class="lead">A sketch, not part of any proposal. It takes which step feeds which from the same graph as the chart, then works through the
+        recipe one clause at a time: a backtick action and the tokens after it. Each container is a stack. Each ingredient keeps its weight, its
+        kcal and the states it has been through. <b>Every number comes from a small made-up table</b> (<code>src/tables.js</code>): it shows the
+        mechanism and is not nutrition data.</p>
+    </div>
+    <div class="stepper">
+      <button id="m-back" type="button">◀ Back</button>
+      <button id="m-next" type="button">Next ▶</button>
+      <button id="m-play" type="button" aria-pressed="false">Play</button>
+      <input id="m-pos" type="range" min="0" max="0" value="0" step="1" aria-label="Clause of the recipe">
+      <span class="count" id="m-count"></span>
+    </div>
+    <div id="m-step"></div>
+    <div>
+      <h3>Where everything ended up</h3>
+      <p class="hint">One row per material, at the end of the recipe. Open a row to see everything that happened to it. Blue rows in the stacks are liquids.</p>
+      <div id="m-ledger"></div>
+    </div>
+  </section>
+
   <div class="panels">
     <section class="panel">
       <h3>How the chart reads the file</h3>
@@ -244,6 +342,19 @@ details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
       <h3>What the parser reports</h3>
       <ul class="reports" id="reports"></ul>
     </section>
+    <section class="panel">
+      <h3>How the machine reads the file</h3>
+      <ul>
+        <li>It reads tokens and backtick actions, never the prose. A verb table says what an action does (combine, transform, transfer, discard, wait, serve) and the state it leaves: melted, beaten, baked.</li>
+        <li>A clause happens in the container it names. If it names none, it happens where its first product is, or where the line of steps was working. What the line was working on moves along.</li>
+        <li><code>-&gt; name</code> labels what is in the container. <code>-&gt; a + b</code> splits it: into the parts of an ingredient (eggs into yolks and whites) or into solids and liquid. <code>@&amp;name{}</code> moves it, and an amount moves part of it.</li>
+        <li>The ledger follows the weight through what cooks off, what is soaked up and what is thrown away. A row marked <i>estimated</i> used a table value.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h3>What the machine reports</h3>
+      <ul class="reports" id="m-reports"></ul>
+    </section>
   </div>
 </div>
 
@@ -251,6 +362,9 @@ details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
 window.wasm_bindgen = wasm_bindgen;</script>
 <script>/*__PARSER__*/</script>
 <script>/*__ADAPTER__*/</script>
+<script>/*__TABLES__*/</script>
+<script>/*__MACHINE__*/</script>
+<script>/*__MACHINE_VIEW__*/</script>
 <script>/*__CORE__*/</script>
 <script>
 const RECIPES = /*__RECIPES__*/[];
@@ -317,10 +431,55 @@ const COOKLANG_WASM = '/*__WASM_B64__*/';
     choicesEl.innerHTML = h;
   }
 
+  // ---- the stack machine: one run per draw, a stepper over its clauses
+  const mStep = $('m-step'), mPos = $('m-pos'), mCount = $('m-count'), mBack = $('m-back'), mNext = $('m-next'), mPlay = $('m-play');
+  let run = null, pos = 0, playing = null, touched = false;
+
+  function showStep() {
+    const n = run ? run.clauses.length : 0;
+    pos = Math.max(0, Math.min(pos, n - 1));
+    mStep.innerHTML = run ? CookMachineView.stepHTML(run, pos) : '';
+    mPos.max = String(Math.max(0, n - 1));
+    mPos.value = String(pos);
+    mPos.disabled = n < 2;
+    mBack.disabled = pos <= 0;
+    mNext.disabled = pos >= n - 1;
+    mPlay.disabled = n < 2;
+    mCount.textContent = n ? 'clause ' + (pos + 1) + ' of ' + n : '';
+    for (const el of plate.querySelectorAll('.on-machine')) el.classList.remove('on-machine');
+    if (touched && n) for (const el of plate.querySelectorAll('[data-step="' + run.clauses[pos].stepNo + '"]')) el.classList.add('on-machine');
+  }
+  function stop() {
+    clearInterval(playing); playing = null;
+    mPlay.setAttribute('aria-pressed', 'false'); mPlay.textContent = 'Play';
+  }
+  function go(to) { touched = true; pos = to; showStep(); }
+  mBack.addEventListener('click', () => { stop(); go(pos - 1); });
+  mNext.addEventListener('click', () => { stop(); go(pos + 1); });
+  mPos.addEventListener('input', () => { stop(); go(Number(mPos.value)); });
+  mPlay.addEventListener('click', () => {
+    if (playing) return stop();
+    if (!run || pos >= run.clauses.length - 1) go(0);
+    mPlay.setAttribute('aria-pressed', 'true'); mPlay.textContent = 'Pause';
+    playing = setInterval(() => { if (!run || pos >= run.clauses.length - 1) return stop(); go(pos + 1); }, 1300);
+  });
+
+  function drawMachine(parsed) {
+    let stopped = '';
+    try { run = parsed ? CookMachine.run(parsed, CookTables) : null; }
+    catch (e) { run = null; stopped = e.message; }
+    if (run && !run.ok) run = null;
+    if (!run) stop();
+    $('m-ledger').innerHTML = run ? CookMachineView.ledgerHTML(run) : '';
+    $('m-reports').innerHTML = run ? CookMachineView.reportsHTML(run) : '<li><span class="lvl info">–</span><span class="empty">Nothing was run.</span></li>';
+    showStep();
+    if (!run) mStep.innerHTML = '<p class="empty">' + (stopped ? 'The machine stopped on this source: ' + esc(stopped) : 'Nothing for the machine to run: the source did not parse into a recipe.') + '</p>';
+  }
+
   function draw() {
-    let out;
-    try { out = CookDag.renderHTML(CookAdapter.analyse(CookParser.parse(src.value, selection))); }
-    catch (e) { plate.innerHTML = '<p class="empty">This source could not be drawn: ' + esc(e.message) + '</p>'; return; }
+    let out, parsed;
+    try { parsed = JSON.parse(CookParser.parse(src.value, selection)); out = CookDag.renderHTML(CookAdapter.analyse(parsed)); }
+    catch (e) { plate.innerHTML = '<p class="empty">This source could not be drawn: ' + esc(e.message) + '</p>'; drawMachine(null); return; }
     const a = out.analysis, m = a.meta;
     const metaBits = [m.course, m.cuisine, m.servings && 'serves ' + m.servings, m.makes, m.yield && CookDag.fmtQty(String(m.yield))].filter(Boolean);
     const notes = a.sections.flatMap(s => s.notes);
@@ -336,10 +495,12 @@ const COOKLANG_WASM = '/*__WASM_B64__*/';
     reportsEl.innerHTML = a.reports.length
       ? a.reports.map(r => '<li><span class="lvl ' + r.level + '">' + (r.level === 'info' ? 'note' : r.level) + (r.rule ? ' · rule ' + r.rule : '') + '</span><span>' + esc(r.msg) + '</span></li>').join('')
       : '<li><span class="lvl info">ok</span><span class="empty">Nothing to report: every product is named before it is used.</span></li>';
+    drawMachine(parsed);
   }
 
   function load(i) {
     current = i;
+    stop(); pos = 0; touched = false;
     try { history.replaceState(null, '', '#' + CookDag.slug(RECIPES[i].name)); } catch (e) {}
     selection = { choices: {}, toggles: {} };
     src.value = RECIPES[i].src;

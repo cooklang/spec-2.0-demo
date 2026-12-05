@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weight tables · Cooklang Recipe Flow</title>
+<meta name="description" content="The unit, density and weight-of-one tables the stack machine needs to turn recipe amounts into grams. Every number is illustrative.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --page: #e8ebee;        /* steel-bench grey */
+  --ink: #1d2329;
+  --ink-soft: #5b6670;
+  --rule: #c5ccd3;
+  --board: #fbfcfc;       /* the board the chart sits on */
+  --board-dot: #dfe4e8;
+  --board-ink: #1d2329;
+  --board-soft: #66717b;
+  --line: #2b3740;        /* the main line: slate */
+  --accent: #c8452f;      /* tomato: the plate rim, focus rings */
+  --warn: #b26a12;
+  --err: #b8322a;
+  --control: #ffffff;
+  --spine-shift: -18%;    /* how much darker the slate main line sits than its base */
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+    --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+    --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+  --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+  --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+}
+
+
+/* The reference pages (rules, tables, known issues). The colour tokens above this
+   line are copied from src/template.html by build.js. */
+* { box-sizing: border-box; }
+body {
+  background: var(--page); color: var(--ink); margin: 0;
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--rule) 38%, transparent); border-radius: 4px; padding: 1px 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+header.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
+header.bar h1 { font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: -.01em; margin: 0; }
+header.bar h1 small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--ink-soft); margin-top: 2px; }
+nav.pages { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+nav.pages a { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--control); color: var(--ink); text-decoration: none; font-size: 13px; }
+nav.pages a:hover { border-color: var(--ink-soft); }
+nav.pages a[aria-current] { border-color: var(--accent); color: var(--accent); }
+main.plate { background: var(--board); color: var(--board-ink); border: 1px solid var(--rule); border-radius: 14px; padding: 26px clamp(16px, 4vw, 40px) 34px; }
+main h2 { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin: 34px 0 8px; }
+main h2:first-child { margin-top: 0; }
+main h3 { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--board-soft); margin: 22px 0 6px; }
+main p, main li { max-width: 76ch; }
+main p { margin: 8px 0; }
+main ul, main ol { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }
+.lead { font-size: 16px; }
+.warn { border-left: 3px solid var(--warn); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 0 8px 8px 0; max-width: 76ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 12px 0 0; list-style: none; font-size: 14px; }
+
+/* numbered rules: the number is in the page, so a rule can be cited */
+ol.rules { list-style: none; padding-left: 0; gap: 8px; }
+ol.rules > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+ol.rules > li > .n { font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); text-align: right; text-decoration: none; }
+ol.rules > li:target > .n { color: var(--accent); font-weight: 500; }
+ol.rules > li > div > ul { margin-top: 4px; }
+
+.tablewrap { overflow-x: auto; margin: 10px 0; }
+table { border-collapse: collapse; font-size: 14px; min-width: 60%; }
+th { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--board-soft); text-align: left; }
+th, td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.soft, .soft { color: var(--board-soft); }
+td.nm { white-space: nowrap; }
+.cols { columns: 3 220px; column-gap: 28px; font-size: 14px; margin: 8px 0; }
+.cols > div { break-inside: avoid; padding: 1px 0; }
+.lvl { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.lvl.warn { color: var(--warn); } .lvl.info { color: var(--board-soft); }
+.where { font-size: 14px; color: var(--board-soft); }
+.where b { color: var(--board-ink); font-weight: 500; }
+details.recipe { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+details.recipe summary { cursor: pointer; font-weight: 500; }
+details.recipe summary span { color: var(--board-soft); font-weight: 400; font-size: 13px; margin-left: 8px; }
+details.recipe ul { list-style: none; padding-left: 0; }
+details.recipe li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 14px; }
+footer { font-size: 13px; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <h1>Weight tables<small>Cooklang Recipe Flow: the stack machine</small></h1>
+    <nav class="pages" aria-label="Pages"><a href="index.html">Recipe flow</a><a href="rules.html">Machine rules</a><a href="tables.html" aria-current="page">Weight tables</a><a href="issues.html">Known issues</a><a href="https://github.com/cooklang/spec-2.0-demo">Code on GitHub</a></nav>
+  </header>
+  <main class="plate">
+<p class="lead">What the stack machine has to look up to turn the amounts in a recipe into grams, and what the 27
+  recipes in this repo needed from each table.</p>
+<p class="warn"><b>Every number on this page is made up.</b> The tables are stubs, written from general knowledge and just big
+  enough for the recipes here. They show which tables a recipe program needs and how big they get. Do not use them as
+  reference data. No Cooklang proposal defines these tables.</p>
+<ul class="toc">
+  <li><a href="#how">How an amount becomes grams</a></li><li><a href="#units">Units</a></li>
+  <li><a href="#density">Density</a></li><li><a href="#one">Weight of one</a></li>
+  <li><a href="#none">Amounts with no weight</a></li><li><a href="#rest">The rest of the ingredient table</a></li>
+</ul>
+
+<h2 id="how">How an amount becomes grams</h2>
+<p>Which way an amount goes depends on its unit and on what the ingredient's row has. The count is the number of amounts on
+  new ingredients in the recipes, over every choice and toggle, that went each way: 342 in all.</p>
+<div class="tablewrap"><table><tr><th>The amount is</th><th>The machine uses</th><th>Weight</th><th class="num">Amounts</th><th>Ledger says</th></tr><tr><td>a weight (<code>200%g</code>, <code>4%oz</code>)</td><td>the unit table</td><td>amount × factor</td><td class="num">94</td><td>as written</td></tr><tr><td>a volume, and the ingredient has a density</td><td>the unit table and the density</td><td>amount × factor × density</td><td class="num">61</td><td>as written</td></tr><tr><td>a volume of a liquid with no density</td><td>the unit table</td><td>amount × factor × 1</td><td class="num">43</td><td>as written</td></tr><tr><td>a volume of a solid with no density</td><td>the unit table</td><td>amount × factor × 1</td><td class="num">15</td><td>estimated</td></tr><tr><td>a count (<code>3</code>, <code>2%cloves</code>), and the ingredient has a weight of one</td><td>the weight of one and the waste</td><td>count × weight of one × (1 − waste)</td><td class="num">86</td><td>estimated</td></tr><tr><td>a count, and there is no weight of one</td><td>nothing</td><td>none</td><td class="num">1</td><td>incomplete</td></tr><tr><td>in a unit the table does not know</td><td>nothing</td><td>none</td><td class="num">4</td><td>incomplete</td></tr><tr><td>missing (<code>@salt{}</code>)</td><td>nothing</td><td>none</td><td class="num">38</td><td>incomplete</td></tr></table></div>
+<ul>
+  <li>An amount written both ways (<code>@butter{4%oz|115%g}</code>) uses the first one that is a weight.</li>
+  <li>A range (<code>2-3</code>) is read as its middle.</li>
+  <li>An amount on a reference goes the same way, to find the share to take. The recipes have 20 of these. The
+    13 that refer to an ingredient (<code>@&amp;garlic{4%cloves}</code>) are not in the counts above, and are in
+    the <i>used for</i> columns below. One that refers to a product (<code>@&amp;paste{3%tbsp}</code>) and an amount on a product
+    (<code>-&gt; curd{600%g}</code>) use the unit table only, so a volume there is read at 1 g per ml.</li>
+  <li>The ledger marks a row <i>estimated</i> when its weight came from a weight of one, or from a volume of a solid with no
+    density. See <a href="issues.html#tables">Known issues</a> for what that label gets wrong.</li>
+  <li>A unit that is the name of a group of ingredients (<code>@water{70%flour}</code>, a baker's percentage) is not read.
+    Those amounts are under <a href="#none">Amounts with no weight</a>.</li>
+</ul>
+
+<h2 id="units">Units</h2>
+<p>One table for every recipe: unit, kind, factor. 49 entries, because each spelling is its own entry
+  (<code>tbsp</code>, <code>tablespoon</code>, <code>tablespoons</code>, <code>ст.л.</code>, <code>càs</code>).</p>
+<h3>Weight, in grams</h3>
+<div class="tablewrap"><table><tr><th class="num">Grams</th><th>Spellings</th><th>Used here</th></tr><tr><td class="num">0.5</td><td><code>pinch</code></td><td>pinch</td></tr><tr><td class="num">1</td><td><code>g</code> <code>gram</code> <code>grams</code> <code>г</code></td><td>g, г</td></tr><tr><td class="num">28</td><td><code>ounces</code> <code>oz</code></td><td>oz</td></tr><tr><td class="num">454</td><td><code>lb</code> <code>lbs</code> <code>pound</code> <code>pounds</code></td><td>lb</td></tr><tr><td class="num">1000</td><td><code>kg</code> <code>кг</code></td><td>kg</td></tr></table></div>
+<h3>Volume, in millilitres</h3>
+<div class="tablewrap"><table><tr><th class="num">Millilitres</th><th>Spellings</th><th>Used here</th></tr><tr><td class="num">1</td><td><code>ml</code> <code>мл</code></td><td>ml</td></tr><tr><td class="num">5</td><td><code>càc</code> <code>teaspoon</code> <code>teaspoons</code> <code>tsp</code> <code>ч.л.</code></td><td>tsp, ч.л.</td></tr><tr><td class="num">15</td><td><code>càs</code> <code>tablespoon</code> <code>tablespoons</code> <code>tbsp</code> <code>ст.л.</code></td><td>càs, tbsp, ст.л.</td></tr><tr><td class="num">120</td><td><code>ladle</code></td><td>ladle</td></tr><tr><td class="num">240</td><td><code>cup</code> <code>cups</code></td><td>cup, cups</td></tr><tr><td class="num">1000</td><td><code>l</code> <code>л</code></td><td>l, л</td></tr></table></div>
+<h3>Words that count things</h3>
+<p>An amount with no unit, or with one of these words, is a count. The words carry no number of their own: the weight comes from
+  the ingredient's weight of one.</p>
+<p class="cols-line"><code>шт</code><span class="soft">*</span> <code>зубчик</code><span class="soft">*</span> <code>зубчика</code> <code>зубчиков</code><span class="soft">*</span> <code>пучок</code> <code>clove</code> <code>cloves</code> <code>large</code> <code>medium</code><span class="soft">*</span> <code>small</code><span class="soft">*</span> <code>pc</code><span class="soft">*</span> <code>pcs</code><span class="soft">*</span> <code>ribs</code> <code>head</code><span class="soft">*</span> <code>block</code><span class="soft">*</span> <code>bunch</code><span class="soft">*</span> <code>sticks</code><span class="soft">*</span> <code>stick</code><span class="soft">*</span> <code>pieces</code><span class="soft">*</span> <code>leaves</code><span class="soft">*</span> <code>stalk</code> <code>stalks</code> <code>handful</code> <code>branches</code> <code>feuille</code> <code>gousses</code> <code>cm</code> <span class="soft">(* not used by a recipe here)</span></p>
+<h3>Time and temperature</h3>
+<p>Used for timers only, never for weight: <code>sec</code> <code>seconds</code> <code>secs</code> <code>min</code> <code>mins</code> <code>minute</code> <code>minutes</code> <code>мин</code> <code>минут</code> <code>h</code> <code>hour</code> <code>hours</code> <code>hr</code> <code>hrs</code> <code>ч</code> <code>day</code> <code>days</code> <code>°c</code> <code>°f</code>.</p>
+
+<h2 id="density">Density</h2>
+<p>Grams per millilitre, one figure per ingredient. Needed whenever an ingredient is measured by volume.
+  44 of the 53 figures in the table were used by a recipe here.</p>
+<div class="tablewrap"><table><tr><th class="nm">Ingredient</th><th class="num">g per ml</th><th>Used for</th></tr><tr><td class="nm">all-purpose flour</td><td class="num">0.53</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">allspice berries</td><td class="num">0.5</td><td>1.5 tsp</td></tr><tr><td class="nm">black peppercorns</td><td class="num">0.6</td><td>1.5 tsp, 1 tbsp, 1 tsp</td></tr><tr><td class="nm">brandy</td><td class="num">0.95</td><td>60 ml</td></tr><tr><td class="nm">bread flour</td><td class="num">0.55</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">brown sugar</td><td class="num">0.9</td><td>1 tsp, 1 tbsp</td></tr><tr><td class="nm">bulgur</td><td class="num">0.6</td><td>0.5 cup</td></tr><tr><td class="nm">canola oil</td><td class="num">0.92</td><td>3 tbsp</td></tr><tr><td class="nm">caster sugar</td><td class="num">0.85</td><td>1 tbsp</td></tr><tr><td class="nm">celery seeds</td><td class="num">0.6</td><td>0.75 tsp</td></tr><tr><td class="nm">chili powder</td><td class="num">0.5</td><td>2 tbsp</td></tr><tr><td class="nm">cocoa</td><td class="num">0.5</td><td>2 tbsp</td></tr><tr><td class="nm">cocoa powder</td><td class="num">0.5</td><td>1 tsp</td></tr><tr><td class="nm">coriander seeds</td><td class="num">0.5</td><td>2 tsp, 3 tsp, 1 tbsp</td></tr><tr><td class="nm">cornmeal</td><td class="num">0.6</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">crushed black peppercorns</td><td class="num">0.5</td><td>0.5 tsp</td></tr><tr><td class="nm">cumin</td><td class="num">0.5</td><td>0.25 tsp</td></tr><tr><td class="nm">cumin seeds</td><td class="num">0.5</td><td>1 tsp</td></tr><tr><td class="nm">double-acting baking powder</td><td class="num">0.9</td><td>1.75 tsp</td></tr><tr><td class="nm">dried oregano</td><td class="num">0.3</td><td>1 tsp, 3 tsp</td></tr><tr><td class="nm">dry white wine</td><td class="num">0.99</td><td>30 ml, 150 ml</td></tr><tr><td class="nm">extra virgin olive oil</td><td class="num">0.91</td><td>1 tbsp</td></tr><tr><td class="nm">fennel seeds</td><td class="num">0.5</td><td>1.5 tsp</td></tr><tr><td class="nm">flour</td><td class="num">0.53</td><td>1.5 cup</td></tr><tr><td class="nm">ground cumin</td><td class="num">0.5</td><td>2 tsp, 1 tsp</td></tr><tr><td class="nm">huile d'olive</td><td class="num">0.91</td><td>4 càs</td></tr><tr><td class="nm">icing sugar</td><td class="num">0.5</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">melted butter</td><td class="num">0.91</td><td>3 tbsp</td></tr><tr><td class="nm">mexican oregano</td><td class="num">0.3</td><td>1 tsp</td></tr><tr><td class="nm">milk</td><td class="num">1.03</td><td>1.25 cups</td></tr><tr><td class="nm">miso</td><td class="num">1.1</td><td>2 tbsp</td></tr><tr><td class="nm">mustard seeds</td><td class="num">0.6</td><td>1.5 tsp</td></tr><tr><td class="nm">neutral oil</td><td class="num">0.92</td><td>1 tbsp</td></tr><tr><td class="nm">oil</td><td class="num">0.92</td><td>1 tbsp</td></tr><tr><td class="nm">olive oil</td><td class="num">0.91</td><td>3 tbsp, 2 tbsp, 4 tbsp, 1 tbsp</td></tr><tr><td class="nm">oregano</td><td class="num">0.3</td><td>1 tsp</td></tr><tr><td class="nm">palm sugar</td><td class="num">0.9</td><td>1 tbsp</td></tr><tr><td class="nm">plain flour</td><td class="num">0.53</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">pumpkin seeds</td><td class="num">0.6</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">red chili flakes</td><td class="num">0.4</td><td>1.5 tsp</td></tr><tr><td class="nm">red wine</td><td class="num">0.99</td><td>125 ml</td></tr><tr><td class="nm">sesame seeds</td><td class="num">0.6</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">smoked paprika</td><td class="num">0.45</td><td>1 tsp</td></tr><tr><td class="nm">strong white flour</td><td class="num">0.55</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">sugar</td><td class="num">0.85</td><td>3 tbsp</td></tr><tr><td class="nm">tomato purée</td><td class="num">1.1</td><td>1 tbsp</td></tr><tr><td class="nm">vanilla extract</td><td class="num">0.88</td><td>0.25 tsp, 1 tsp</td></tr><tr><td class="nm">wakame</td><td class="num">0.3</td><td>0.5 tbsp</td></tr><tr><td class="nm">white peppercorns</td><td class="num">0.6</td><td>1 tsp</td></tr><tr><td class="nm">whole milk</td><td class="num">1.03</td><td>300 ml</td></tr><tr><td class="nm">whole wheat flour</td><td class="num">0.5</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">подсолнечное масло</td><td class="num">0.92</td><td>3 ст.л.</td></tr><tr><td class="nm">томатная паста</td><td class="num">1.1</td><td>2 ст.л.</td></tr></table></div>
+<h3>Measured by volume with no density in the table</h3>
+<p>These were taken at 1 g per ml. For water that is right. For the others it is a guess, and each needs a figure.</p>
+<div class="tablewrap"><table><tr><th class="nm">Ingredient</th><th>In the table as</th><th>Amounts</th></tr><tr><td class="nm">baking soda</td><td>solid</td><td>0.25 tsp</td></tr><tr><td class="nm">beef stock</td><td>liquid</td><td>120 ml</td></tr><tr><td class="nm">black pepper</td><td>solid</td><td>0.5 tsp</td></tr><tr><td class="nm">chicken broth</td><td>liquid</td><td>120 ml</td></tr><tr><td class="nm">chicken stock</td><td>liquid</td><td>1 l, 1 cup</td></tr><tr><td class="nm">coconut milk</td><td>liquid</td><td>400 ml</td></tr><tr><td class="nm">cold water</td><td>liquid</td><td>2 tbsp</td></tr><tr><td class="nm">dijon mustard</td><td>liquid</td><td>1 tsp</td></tr><tr><td class="nm">double cream</td><td>liquid</td><td>300 ml</td></tr><tr><td class="nm">fish sauce</td><td>liquid</td><td>2 tbsp, 1 tbsp</td></tr><tr><td class="nm">fresh brewed espresso</td><td>liquid</td><td>4 tbsp</td></tr><tr><td class="nm">gros sel</td><td>solid</td><td>1 càs</td></tr><tr><td class="nm">heavy cream</td><td>liquid</td><td>240 ml, 120 ml</td></tr><tr><td class="nm">hot water</td><td>liquid</td><td>100 ml, 250 ml</td></tr><tr><td class="nm">ice water</td><td>liquid</td><td>3.5 tbsp</td></tr><tr><td class="nm">kosher salt</td><td>solid</td><td>1 tsp</td></tr><tr><td class="nm">lemon juice</td><td>liquid</td><td>150 ml, 120 ml</td></tr><tr><td class="nm">lemon zest</td><td>solid</td><td>1 tbsp</td></tr><tr><td class="nm">lime juice</td><td>liquid</td><td>1 tbsp, 3 tbsp</td></tr><tr><td class="nm">mushroom soy sauce</td><td>liquid</td><td>1 tsp</td></tr><tr><td class="nm">oyster sauce</td><td>liquid</td><td>2 tbsp</td></tr><tr><td class="nm">red wine vinegar</td><td>liquid</td><td>4 tbsp</td></tr><tr><td class="nm">rock sugar</td><td>solid</td><td>1 tbsp</td></tr><tr><td class="nm">salt</td><td>solid</td><td>1 tsp</td></tr><tr><td class="nm">sea salt</td><td>solid</td><td>1 tsp</td></tr><tr><td class="nm">shrimp paste</td><td>solid</td><td>0.5 tsp</td></tr><tr><td class="nm">soy sauce</td><td>liquid</td><td>2 tbsp</td></tr><tr><td class="nm">table salt</td><td>solid</td><td>0.25 tsp</td></tr><tr><td class="nm">vegetable stock</td><td>liquid</td><td>1 l, 1 cup</td></tr><tr><td class="nm">warm water</td><td>liquid</td><td>700 ml</td></tr><tr><td class="nm">water</td><td>liquid</td><td>500 ml, 1.5 l, 1 l, 3 l, 2.5 l, 2 l</td></tr><tr><td class="nm">white wine vinegar</td><td>liquid</td><td>1 l</td></tr><tr><td class="nm">worcestershire sauce</td><td>liquid</td><td>1 tbsp</td></tr><tr><td class="nm">вода</td><td>liquid</td><td>2.5 л</td></tr><tr><td class="nm">сахар</td><td>solid</td><td>1 ч.л.</td></tr><tr><td class="nm">соль</td><td>solid</td><td>1 ч.л.</td></tr><tr><td class="nm">уксус</td><td>liquid</td><td>1 ст.л.</td></tr></table></div>
+
+<h2 id="one">Weight of one</h2>
+<p>Grams for one of a counted ingredient, and the share that is peeled or trimmed off. The machine weighs a count as
+  count × weight of one × (1 − waste). 58 of the 62 figures in the table were used by a recipe here.</p>
+<div class="tablewrap"><table><tr><th class="nm">Ingredient</th><th class="num">g for one</th><th class="num">Waste</th><th>Used for</th></tr><tr><td class="nm">ail</td><td class="num">4</td><td class="num"></td><td>3 gousses</td></tr><tr><td class="nm">aubergines</td><td class="num">300</td><td class="num">10%</td><td>2</td></tr><tr><td class="nm">baby onions</td><td class="num">25</td><td class="num">10%</td><td>24</td></tr><tr><td class="nm">bay leaves</td><td class="num">0.2</td><td class="num"></td><td>3, 6, 2</td></tr><tr><td class="nm">bell pepper</td><td class="num">150</td><td class="num"></td><td>1</td></tr><tr><td class="nm">carrot</td><td class="num">60</td><td class="num"></td><td>1, 2</td></tr><tr><td class="nm">carrots</td><td class="num">60</td><td class="num"></td><td>5</td></tr><tr><td class="nm">celery</td><td class="num">40</td><td class="num"></td><td>10 ribs, 2 stalks</td></tr><tr><td class="nm">chayotes</td><td class="num">200</td><td class="num">10%</td><td>4</td></tr><tr><td class="nm">chicken carcasses</td><td class="num">400</td><td class="num"></td><td>2</td></tr><tr><td class="nm">cinnamon stick</td><td class="num">3</td><td class="num"></td><td>1</td></tr><tr><td class="nm">cloves</td><td class="num">0.1</td><td class="num"></td><td>6, 4</td></tr><tr><td class="nm">coriander stems</td><td class="num">2</td><td class="num"></td><td>4</td></tr><tr><td class="nm">courgettes</td><td class="num">200</td><td class="num"></td><td>3</td></tr><tr><td class="nm">dashi packet</td><td class="num">10</td><td class="num"></td><td>1</td></tr><tr><td class="nm">egg whites</td><td class="num">33</td><td class="num"></td><td>4</td></tr><tr><td class="nm">egg yolk</td><td class="num">17</td><td class="num"></td><td>1</td></tr><tr><td class="nm">egg yolks</td><td class="num">17</td><td class="num"></td><td>4</td></tr><tr><td class="nm">eggs</td><td class="num">55</td><td class="num">12%</td><td>1.5, 4, 2, 3, 2 large</td></tr><tr><td class="nm">galangal</td><td class="num">5</td><td class="num"></td><td>2 cm</td></tr><tr><td class="nm">garlic</td><td class="num">4</td><td class="num"></td><td>1 clove, 7 cloves, 3 cloves, 6 cloves, 4 cloves, 2 cloves</td></tr><tr><td class="nm">green bell pepper</td><td class="num">150</td><td class="num"></td><td>0.5</td></tr><tr><td class="nm">green bird's eye chilies</td><td class="num">2</td><td class="num"></td><td>9</td></tr><tr><td class="nm">green onion</td><td class="num">15</td><td class="num"></td><td>1</td></tr><tr><td class="nm">green onions</td><td class="num">15</td><td class="num"></td><td>3</td></tr><tr><td class="nm">laurier</td><td class="num">0.2</td><td class="num"></td><td>1 feuille</td></tr><tr><td class="nm">lemongrass</td><td class="num">20</td><td class="num"></td><td>1 stalk</td></tr><tr><td class="nm">lime</td><td class="num">65</td><td class="num"></td><td>1</td></tr><tr><td class="nm">makrut lime leaves</td><td class="num">0.3</td><td class="num"></td><td>3</td></tr><tr><td class="nm">oignon</td><td class="num">150</td><td class="num">10%</td><td>2</td></tr><tr><td class="nm">onion</td><td class="num">150</td><td class="num">10%</td><td>1</td></tr><tr><td class="nm">onions</td><td class="num">150</td><td class="num">10%</td><td><span class="soft">not used</span></td></tr><tr><td class="nm">poblano chile</td><td class="num">60</td><td class="num"></td><td>1</td></tr><tr><td class="nm">poivrons</td><td class="num">150</td><td class="num"></td><td>2</td></tr><tr><td class="nm">red bell pepper</td><td class="num">150</td><td class="num"></td><td>0.5</td></tr><tr><td class="nm">red bell peppers</td><td class="num">150</td><td class="num"></td><td>2</td></tr><tr><td class="nm">red chilies</td><td class="num">10</td><td class="num"></td><td><span class="soft">not used</span></td></tr><tr><td class="nm">red onion</td><td class="num">150</td><td class="num"></td><td>0.25</td></tr><tr><td class="nm">roma tomatoes</td><td class="num">60</td><td class="num"></td><td>2</td></tr><tr><td class="nm">scallions</td><td class="num">15</td><td class="num"></td><td><span class="soft">not used</span></td></tr><tr><td class="nm">serrano chilies</td><td class="num">6</td><td class="num"></td><td>3</td></tr><tr><td class="nm">serrano peppers</td><td class="num">6</td><td class="num"></td><td>4</td></tr><tr><td class="nm">shallot</td><td class="num">40</td><td class="num">12%</td><td>1</td></tr><tr><td class="nm">shallots</td><td class="num">40</td><td class="num">12%</td><td>2</td></tr><tr><td class="nm">sirloin steaks</td><td class="num">250</td><td class="num"></td><td>2</td></tr><tr><td class="nm">star anise</td><td class="num">1</td><td class="num"></td><td>4</td></tr><tr><td class="nm">thai basil</td><td class="num">10</td><td class="num"></td><td>1 handful</td></tr><tr><td class="nm">thai chile</td><td class="num">5</td><td class="num"></td><td>1, 2</td></tr><tr><td class="nm">thai eggplants</td><td class="num">40</td><td class="num"></td><td>6</td></tr><tr><td class="nm">thym</td><td class="num">0.5</td><td class="num"></td><td>2 branches</td></tr><tr><td class="nm">tomate</td><td class="num">125</td><td class="num"></td><td><span class="soft">not used</span></td></tr><tr><td class="nm">tomatoes</td><td class="num">125</td><td class="num"></td><td>4</td></tr><tr><td class="nm">white onion</td><td class="num">150</td><td class="num"></td><td>1</td></tr><tr><td class="nm">whole eggs</td><td class="num">55</td><td class="num">12%</td><td>2</td></tr><tr><td class="nm">yellow onion</td><td class="num">150</td><td class="num">10%</td><td>1 large</td></tr><tr><td class="nm">картофель</td><td class="num">120</td><td class="num">15%</td><td>3</td></tr><tr><td class="nm">лавровый лист</td><td class="num">0.2</td><td class="num"></td><td>2</td></tr><tr><td class="nm">лук</td><td class="num">120</td><td class="num">10%</td><td>1</td></tr><tr><td class="nm">морковь</td><td class="num">80</td><td class="num">10%</td><td>1</td></tr><tr><td class="nm">свёкла</td><td class="num">200</td><td class="num">15%</td><td>2</td></tr><tr><td class="nm">укроп</td><td class="num">30</td><td class="num"></td><td>1 пучок</td></tr><tr><td class="nm">чеснок</td><td class="num">4</td><td class="num"></td><td>2 зубчика</td></tr></table></div>
+<h3>Counted with no weight of one in the table</h3>
+<div class="tablewrap"><table><tr><th class="nm">Ingredient</th><th>Amounts</th></tr><tr><td class="nm">chipotle in adobo</td><td>1</td></tr></table></div>
+
+<h2 id="none">Amounts with no weight</h2>
+<p>These ingredients are in the ledger with no weight, and the dish total leaves them out.</p>
+<h3>A unit that is not in the unit table</h3>
+<div class="tablewrap"><table><tr><th class="nm">Ingredient</th><th>Amounts</th></tr><tr><td class="nm">fine sea salt</td><td>2 flour</td></tr><tr><td class="nm">ready-rolled shortcrust</td><td>1 sheet</td></tr><tr><td class="nm">water</td><td>70 flour</td></tr><tr><td class="nm">whole wheat flour</td><td>20 flour</td></tr></table></div>
+<h3>No amount in the recipe</h3>
+<p>33 ingredients, mostly seasoning and things to serve with: basilic, bean sprouts, black pepper, cheddar, curtido, flat-leaf parsley, hard cheese, hoisin sauce, lemon zest, lime, mashed potatoes, mint, oat milk, pasta, pecorino, pepper, poivre du moulin, pumpkin seeds, red chilies, salsa, salt, scallions, sea salt, smoked tofu, sour cream, Sriracha, sucre, Thai basil, tortilla chips, vegetarian hard cheese, whipped cream, сметана, соль.</p>
+
+<h2 id="rest">The rest of the ingredient table</h2>
+<p>The ingredient table has 232 rows, one per name as the recipes write it. Besides density and weight of one, the
+  machine reads these columns. They are described on the <a href="rules.html">rules page</a> and listed in
+  <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/tables.js"><code>src/tables.js</code></a>.</p>
+<div class="tablewrap"><table><tr><th class="nm">Column</th><th>What it says</th><th class="num">Rows that have it</th></tr><tr><td class="nm"><code>phase</code></td><td>solid or liquid</td><td class="num">232</td></tr><tr><td class="nm"><code>kcal</code></td><td>kcal per 100 g</td><td class="num">232</td></tr><tr><td class="nm"><code>yields</code></td><td>the share of the weight kept after an action (cook: 0.75)</td><td class="num">22</td></tr><tr><td class="nm"><code>states</code></td><td>a state that replaces the action's own (soak: rehydrated)</td><td class="num">2</td></tr><tr><td class="nm"><code>absorbs</code></td><td>how many times its weight it reaches when liquid is added</td><td class="num">1</td></tr><tr><td class="nm"><code>parts</code></td><td>what it splits into, and the share of each (yolks, whites)</td><td class="num">2</td></tr><tr><td class="nm"><code>volatile, dry</code></td><td>it can boil off, and the share that is left when it has</td><td class="num">22</td></tr><tr><td class="nm"><code>abv</code></td><td>alcohol by volume, to take its kcal out when it boils off</td><td class="num">3</td></tr><tr><td class="nm"><code>soluble</code></td><td>it dissolves, so it leaves with the liquid it is in</td><td class="num">16</td></tr></table></div>
+  </main>
+  <footer>Written by <code>node build.js</code> from <code>src/pages/</code>, <code>src/tables.js</code> and a run of every recipe.</footer>
+</div>
+</body>
+</html>

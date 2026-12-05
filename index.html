@@ -207,6 +207,7 @@ details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
 .machine h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; margin: 0 0 4px; }
 .machine .lead { margin: 6px 0 0; max-width: 80ch; font-size: 14px; color: var(--board-soft); }
 .machine .lead b { color: var(--board-ink); font-weight: 600; }
+.machine .lead a { color: var(--accent); }
 .machine .hint { margin: 0 0 10px; font-size: 13px; color: var(--board-soft); }
 button:disabled { opacity: .45; cursor: default; }
 .stepper { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
@@ -312,6 +313,7 @@ button:disabled { opacity: .45; cursor: default; }
         recipe one clause at a time: a backtick action and the tokens after it. Each container is a stack. Each ingredient keeps its weight, its
         kcal and the states it has been through. <b>Every number comes from a small made-up table</b> (<code>src/tables.js</code>): it shows the
         mechanism and is not nutrition data.</p>
+      <p class="lead more">More: <a href="rules.html">every rule the machine follows</a> · <a href="tables.html">the tables it needs to weigh a recipe</a> · <a href="issues.html">known issues</a></p>
     </div>
     <div class="stepper">
       <button id="m-back" type="button">◀ Back</button>
@@ -357,6 +359,7 @@ button:disabled { opacity: .45; cursor: default; }
         <li><code>-&gt; name</code> labels what is in the container. <code>-&gt; a + b</code> splits it: into the parts of an ingredient (eggs into yolks and whites) or into solids and liquid. <code>@&amp;name{}</code> moves it, and an amount moves part of it.</li>
         <li>The ledger follows the weight through what cooks off, what is soaked up and what is thrown away. A row marked <i>estimated</i> used a table value.</li>
       </ul>
+      <p>The full list is on the <a href="rules.html">rules page</a>. What comes out wrong is on <a href="issues.html">known issues</a>.</p>
     </section>
     <section class="panel">
       <h3>What the machine reports</h3>
@@ -1903,18 +1906,22 @@ window.wasm_bindgen = wasm_bindgen;</script>
     return fmtNum(d) + ' min';
   }
 
-  // grams through the unit table, the density and the weight of one. -> { g, est, why }
+  // grams through the unit table, the density and the weight of one. -> { g, est, why, via }
+  // via says which tables were used: 'mass', 'density', 'liquid' (a liquid with no
+  // density, taken at 1 g/ml), 'no density' (a solid with none, taken at 1 g/ml),
+  // 'count' (the weight of one), or null when there is no weight.
   function toGrams(value, unit, row, T) {
-    if (value == null) return { g: null, est: false, why: 'no amount' };
+    if (value == null) return { g: null, est: false, why: 'no amount', via: null };
     const u = unit ? unit.toLowerCase() : null;
     if (u == null || T.countUnits.includes(u)) {
-      if (row && row.unit_weight != null) return { g: value * row.unit_weight * (1 - (row.waste || 0)), est: true };
-      return { g: null, est: false, why: 'count' };
+      if (row && row.unit_weight != null) return { g: value * row.unit_weight * (1 - (row.waste || 0)), est: true, via: 'count' };
+      return { g: null, est: false, why: 'count', via: null };
     }
     const [kind, factor] = T.units[u] || [];
-    if (kind === 'mass') return { g: value * factor, est: false };
-    if (kind === 'vol') return { g: value * factor * ((row && row.density) || 1), est: !(row && (row.density || row.phase === 'liquid')) };
-    return { g: null, est: false, why: kind ? 'not an amount' : 'unit' };
+    if (kind === 'mass') return { g: value * factor, est: false, via: 'mass' };
+    if (kind === 'vol') return { g: value * factor * ((row && row.density) || 1), est: !(row && (row.density || row.phase === 'liquid')),
+      via: row && row.density ? 'density' : row && row.phase === 'liquid' ? 'liquid' : 'no density' };
+    return { g: null, est: false, why: kind ? 'not an amount' : 'unit', via: null };
   }
 
   // ---------------------------------------------------------------- words
@@ -2029,7 +2036,8 @@ window.wasm_bindgen = wasm_bindgen;</script>
     const issues = { unknownVerb: new Set(), unknownWord: new Set(), noRow: new Set(), noQty: new Set(), unit: new Set(),
       unnamed: new Set(), noAction: new Set(), cold: new Set(), twoHomes: new Set(), listed: new Set(), carried: new Set() };
     const notes = [];
-    const note = (level, msg) => { if (!notes.some(n => n.msg === msg)) notes.push({ level, msg, clause: cur ? cur.id : null }); };
+    const refAmounts = [];      // every amount on a reference, and the table it went through
+    const note = (level, msg, kind) => { if (!notes.some(n => n.msg === msg)) notes.push({ level, kind, msg, clause: cur ? cur.id : null }); };
 
     const op = (k, t) => cur.ops.push({ k, t });
     const trail = (m, what, result) => m.trace.push({ clause: cur.id, container: m.container ? m.container.id : '', what, result: result || '' });
@@ -2097,7 +2105,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
             op('LABEL', location.id + ' → “' + p.name + '”, ' + fmtG(grams) + ' as the recipe says (the machine had ' + fmtG(total) + '; ' + fmtG(total - grams) + ' boiled off or stayed behind)');
           } else {
             op('LABEL', location.id + ' → “' + p.name + '” (the recipe says ' + fmtG(grams) + '; the machine can account for ' + fmtG(total) + ')');
-            note('info', 'The recipe says “' + p.name + '” is ' + fmtG(grams) + ', but what went in weighs ' + fmtG(total) + ' by the tables. The machine keeps its own figure.');
+            note('info', 'The recipe says “' + p.name + '” is ' + fmtG(grams) + ', but what went in weighs ' + fmtG(total) + ' by the tables. The machine keeps its own figure.', 'declared');
           }
           return;
         }
@@ -2131,7 +2139,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
         return;
       }
       if (prods.length > 2) {
-        note('warn', 'Step ' + cur.stepNo + ' names ' + prods.length + ' products. The machine splits two ways only, so everything is called “' + prods[0].name + '”.');
+        note('warn', 'Step ' + cur.stepNo + ' names ' + prods.length + ' products. The machine splits two ways only, so everything is called “' + prods[0].name + '”.', 'threeWay');
         for (const m of at) setLabel(m, prods[0].name);
         op('LABEL', location.id + ' → “' + prods[0].name + '” (cannot split ' + prods.length + ' ways)');
         return;
@@ -2142,7 +2150,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       const [pSolid, pLiquid] = prods;
       if (!solids.length || !liquids.length) {
         note('warn', 'Step ' + cur.stepNo + ' makes “' + pSolid.name + '” and “' + pLiquid.name + '”, but nothing in the tables says which part of what is in ' +
-          location.id + ' goes where (no parts entry, and no solid and liquid to tell apart). The machine does not guess: all of it is called “' + pSolid.name + '”.');
+          location.id + ' goes where (no parts entry, and no solid and liquid to tell apart). The machine does not guess: all of it is called “' + pSolid.name + '”.', 'cantSplit');
         for (const m of at) { setLabel(m, pSolid.name); trail(m, 'named “' + pSolid.name + '” (the split could not be told)'); }
         op('SPLIT', location.id + ': cannot tell “' + pSolid.name + '” from “' + pLiquid.name + '”; all of it → “' + pSolid.name + '”');
         return;
@@ -2228,7 +2236,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
           if (kind === 'interval') interval = minutes;
           else if (kind === 'total') totalTime = minutes;
           else if (duration == null) duration = minutes;
-          else note('info', 'Clause ' + c.id + ' has two durations; the machine takes the first.');
+          else note('info', 'Clause ' + c.id + ' has two durations; the machine takes the first.', 'twoDurations');
         } else if (q.value != null && ukind === 'temp') halting.push({ text: fmtNum(q.value) + ' ' + q.unit, cls: 'temperature' });
         else {
           const text = raw && raw.type === 'text' ? String(raw.value) : q.value != null ? fmtNum(q.value) + (q.unit ? '% ' + q.unit : '') : '';
@@ -2278,7 +2286,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       }
       for (const ref of refs) if (!ref.group.length) {
         op('NOTE', 'nothing called “' + ref.name + '” is left in any container');
-        note('warn', 'Clause ' + c.id + ' uses “' + ref.name + '”, but nothing by that name is left in any container.');
+        note('warn', 'Clause ' + c.id + ' uses “' + ref.name + '”, but nothing by that name is left in any container.', 'missingRef');
       }
       const liveRefs = refs.filter(x => x.group.length);
       const firstIng = tokens.find(t => t.kind === 'ing' && !t.nameless);
@@ -2329,7 +2337,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
         if (strangers.length && !before.some(m => namedHere.has(m))) {
           for (const m of strangers) m.joinedAt = c.id;
           op('NOTE', location.id + ' still holds ' + describe(strangers) + ' from another line of steps');
-          note('warn', 'Clause ' + c.id + ' works in the ' + location.id + ', which still holds ' + describe(strangers) + ' from another line of steps. The chart does not join them, because the step names the container and not what is in it. If they belong together, say so with @&name{}.');
+          note('warn', 'Clause ' + c.id + ' works in the ' + location.id + ', which still holds ' + describe(strangers) + ' from another line of steps. The chart does not join them, because the step names the container and not what is in it. If they belong together, say so with @&name{}.', 'joined');
         }
       }
       const homes = new Set(liveRefs.flatMap(x => x.group.map(m => m.container)));
@@ -2345,7 +2353,8 @@ window.wasm_bindgen = wasm_bindgen;</script>
         const declared = !ref.isIng && products.get(ref.canon.toLowerCase()) && products.get(ref.canon.toLowerCase()).declared;
         let frac = null, portion = null;
         if (ref.q.value != null) {
-          const { g: grams } = toGrams(ref.q.value, ref.q.unit, ref.isIng ? rowOf(ref.canon) : null, T);
+          const { g: grams, via } = toGrams(ref.q.value, ref.q.unit, ref.isIng ? rowOf(ref.canon) : null, T);
+          refAmounts.push({ canon: ref.canon, text: ref.q.text, unit: ref.q.unit, via, isIng: !!ref.isIng });
           if (grams != null) { portion = grams; frac = total ? grams / total : null; }
           else if (!ref.q.unit && declared && !declared.unit && declared.value) frac = ref.q.value / declared.value;
           else if (!ref.q.unit && ref.q.value <= 1) frac = ref.q.value;
@@ -2354,7 +2363,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
         let rounds = null;
         if (frac != null && repeat === 'derived') { rounds = Math.max(1, Math.ceil(1 / frac)); repeat = rounds; frac = null; }
         if (frac != null && frac > 1.001) {
-          note('info', 'Clause ' + c.id + ' asks for ' + ref.q.text + ' of the ' + ref.name + ', but the machine has only ' + (portion != null ? fmtG(total) : fmtNum(declared ? declared.value : 1)) + '. It takes all of it.');
+          note('info', 'Clause ' + c.id + ' asks for ' + ref.q.text + ' of the ' + ref.name + ', but the machine has only ' + (portion != null ? fmtG(total) : fmtNum(declared ? declared.value : 1)) + '. It takes all of it.', 'tooMuch');
           frac = null;
         }
         if (frac != null && frac < 0.999) {
@@ -2403,11 +2412,12 @@ window.wasm_bindgen = wasm_bindgen;</script>
         const canon = sub ? ing.reference.name : canonOf(ing.name);
         const row = rowOf(canon);
         const q = readQty(ing.quantity, T);
-        const { g: grams, est, why } = toGrams(q.value, q.unit, row, T);
+        const { g: grams, est, why, via } = toGrams(q.value, q.unit, row, T);
         const mods = ing.modifiers || '';
         const terms = noteTerms(ing.note);
         const m = newMaterial({ name, canon, ing: n.index, mass: grams, kcal: grams != null && row && row.kcal != null ? grams * row.kcal / 100 : null, terms,
-          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est, viaList: n.fromList ? c.id : null });
+          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est, viaList: n.fromList ? c.id : null,
+          amount: { text: q.text, unit: q.unit, via, why: why || null, known: !!row } });
         m.container = location;
         // a note that says it was prepared: the state is the word that says how ("sliced thin" is sliced)
         const prep = terms.filter(t => T.prepTerms.some(p => t.toLowerCase().includes(p)));
@@ -2429,7 +2439,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       if (repeat === 'derived') {
         const n = news.map(x => readQty((r.ingredients[x.index] || {}).quantity, T)).find(q => q.value != null && !q.unit);
         repeat = n ? Math.round(n.value) : null;
-        if (repeat == null) note('info', 'Clause ' + c.id + ' repeats (`×`) with nothing to count the rounds from.');
+        if (repeat == null) note('info', 'Clause ' + c.id + ' repeats (`×`) with nothing to count the rounds from.', 'noRounds');
       }
 
       // APPLY
@@ -2670,7 +2680,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
         : m.label ? { kind: 'by-product', text: 'by-product: ' + m.label } : { kind: 'left', text: 'left in ' + (m.container ? m.container.id : '?') };
       if (m.shed.length) ends.text += '; ' + fmtG(m.shed.reduce((s, x) => s + x.g, 0)) + ' thrown away at ' + m.shed.map(x => x.clause).join(', ');
       return { id: m.id, name: m.name, canon: m.canon, ing: m.ing, part: m.part, root: rootOf(m), hidden: m.hidden, optional: m.optional, sub: m.sub,
-        entry: m.entryMass, exit: m.mass, kcal: m.kcal, states: m.states.slice(), ends, joinedAt: m.joinedAt,
+        entry: m.entryMass, exit: m.mass, kcal: m.kcal, states: m.states.slice(), ends, joinedAt: m.joinedAt, amount: m.part ? null : m.amount || null,
         confidence: m.mass == null ? 'incomplete' : m.kcal == null ? 'no kcal' : m.estimated ? 'estimated' : 'as written', trace: m.trace };
     });
     const dishRows = rows.filter(x => x.ends.kind === 'dish');
@@ -2685,24 +2695,25 @@ window.wasm_bindgen = wasm_bindgen;</script>
     const reports = [];
     const list = set => [...set].join(', ');
     const steps = set => (set.size > 1 ? 'Steps ' : 'Step ') + [...set].join(', ');
-    if (issues.noAction.size) reports.push({ level: 'warn', msg: steps(issues.noAction) + (issues.noAction.size > 1 ? ' have' : ' has') + ' no action in backticks. The machine never reads the prose, so it moves what the step names and changes nothing.' });
-    if (issues.unknownVerb.size) reports.push({ level: 'warn', msg: 'Actions the verb table does not know, run as a plain transform: ' + list(issues.unknownVerb) + '.' });
-    if (issues.unknownWord.size) reports.push({ level: 'info', msg: 'Words inside backticks that are not a heat level, a temperature, a lid or a duration: ' + list(issues.unknownWord) + '.' });
-    if (issues.unnamed.size) reports.push({ level: 'info', msg: steps(issues.unnamed) + (issues.unnamed.size > 1 ? ' start' : ' starts') + ' a line and name' + (issues.unnamed.size > 1 ? '' : 's') + ' no container, so the machine made one. Name it with #bowl{}.' });
-    if (issues.listed.size) reports.push({ level: 'info', msg: steps(issues.listed) + (issues.listed.size > 1 ? ' take' : ' takes') + ' ingredients from a section’s list, with no token for them in the step. The machine puts them in, but it cannot tell which of them the step’s first action is done to, so that action marks none of them.' });
-    if (issues.carried.size) reports.push({ level: 'info', msg: 'A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: ' + list(issues.carried) + '. If the step starts a separate job, give the earlier result a name (-> name) and it stays where it is.' });
-    if (issues.twoHomes.size) reports.push({ level: 'info', msg: 'Things from two containers meet with no container named (' + list(issues.twoHomes) + '); the machine works where the first one is.' });
-    if (issues.cold.size) reports.push({ level: 'info', msg: 'Heat in a container the cookware table does not mark as heatable: ' + list(issues.cold) + '.' });
-    if (issues.noRow.size) reports.push({ level: 'warn', msg: 'Not in the ingredient table, so no kcal: ' + list(issues.noRow) + '.' });
-    if (issues.noQty.size) reports.push({ level: 'info', msg: 'No amount in the recipe, so no weight: ' + list(issues.noQty) + '.' });
-    if (issues.unit.size) reports.push({ level: 'info', msg: 'Amounts the tables cannot turn into grams: ' + list(issues.unit) + '.' });
-    if (!dishRows.length) reports.unshift({ level: 'warn', msg: 'Nothing reaches the dish. The last line of steps starts from nothing: the step that begins it names no product made earlier (@&name{}).' });
-    res.reports = reports.concat(notes.map(n => ({ level: n.level, msg: n.msg })));
+    if (issues.noAction.size) reports.push({ kind: 'noAction', items: [...issues.noAction], level: 'warn', msg: steps(issues.noAction) + (issues.noAction.size > 1 ? ' have' : ' has') + ' no action in backticks. The machine never reads the prose, so it moves what the step names and changes nothing.' });
+    if (issues.unknownVerb.size) reports.push({ kind: 'unknownVerb', items: [...issues.unknownVerb], level: 'warn', msg: 'Actions the verb table does not know, run as a plain transform: ' + list(issues.unknownVerb) + '.' });
+    if (issues.unknownWord.size) reports.push({ kind: 'unknownWord', items: [...issues.unknownWord], level: 'info', msg: 'Words inside backticks that are not a heat level, a temperature, a lid or a duration: ' + list(issues.unknownWord) + '.' });
+    if (issues.unnamed.size) reports.push({ kind: 'unnamed', items: [...issues.unnamed], level: 'info', msg: steps(issues.unnamed) + (issues.unnamed.size > 1 ? ' start' : ' starts') + ' a line and name' + (issues.unnamed.size > 1 ? '' : 's') + ' no container, so the machine made one. Name it with #bowl{}.' });
+    if (issues.listed.size) reports.push({ kind: 'listed', items: [...issues.listed], level: 'info', msg: steps(issues.listed) + (issues.listed.size > 1 ? ' take' : ' takes') + ' ingredients from a section’s list, with no token for them in the step. The machine puts them in, but it cannot tell which of them the step’s first action is done to, so that action marks none of them.' });
+    if (issues.carried.size) reports.push({ kind: 'carried', items: [...issues.carried], level: 'info', msg: 'A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: ' + list(issues.carried) + '. If the step starts a separate job, give the earlier result a name (-> name) and it stays where it is.' });
+    if (issues.twoHomes.size) reports.push({ kind: 'twoHomes', items: [...issues.twoHomes], level: 'info', msg: 'Things from two containers meet with no container named (' + list(issues.twoHomes) + '); the machine works where the first one is.' });
+    if (issues.cold.size) reports.push({ kind: 'cold', items: [...issues.cold], level: 'info', msg: 'Heat in a container the cookware table does not mark as heatable: ' + list(issues.cold) + '.' });
+    if (issues.noRow.size) reports.push({ kind: 'noRow', items: [...issues.noRow], level: 'warn', msg: 'Not in the ingredient table, so no kcal: ' + list(issues.noRow) + '.' });
+    if (issues.noQty.size) reports.push({ kind: 'noQty', items: [...issues.noQty], level: 'info', msg: 'No amount in the recipe, so no weight: ' + list(issues.noQty) + '.' });
+    if (issues.unit.size) reports.push({ kind: 'unit', items: [...issues.unit], level: 'info', msg: 'Amounts the tables cannot turn into grams: ' + list(issues.unit) + '.' });
+    if (!dishRows.length) reports.unshift({ kind: 'emptyDish', level: 'warn', msg: 'Nothing reaches the dish. The last line of steps starts from nothing: the step that begins it names no product made earlier (@&name{}).' });
+    res.reports = reports.concat(notes.map(n => ({ kind: n.kind, clause: n.clause, level: n.level, msg: n.msg })));
 
     res.ok = true;
     res.clauses = stepsOut;
     res.containers = containers.map(c => ({ id: c.id, name: c.name, unnamed: c.unnamed, heatable: c.heatable }));
     res.materials = materials;
+    res.refAmounts = refAmounts;
     res.dish = res.ledger.dish;
     return res;
   }

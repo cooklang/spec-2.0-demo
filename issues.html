@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Known issues · Cooklang Recipe Flow</title>
+<meta name="description" content="What is known to come out wrong when the stack machine runs the recipes in the Cooklang spec 2.0 demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --page: #e8ebee;        /* steel-bench grey */
+  --ink: #1d2329;
+  --ink-soft: #5b6670;
+  --rule: #c5ccd3;
+  --board: #fbfcfc;       /* the board the chart sits on */
+  --board-dot: #dfe4e8;
+  --board-ink: #1d2329;
+  --board-soft: #66717b;
+  --line: #2b3740;        /* the main line: slate */
+  --accent: #c8452f;      /* tomato: the plate rim, focus rings */
+  --warn: #b26a12;
+  --err: #b8322a;
+  --control: #ffffff;
+  --spine-shift: -18%;    /* how much darker the slate main line sits than its base */
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+    --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+    --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+  --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+  --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+}
+
+
+/* The reference pages (rules, tables, known issues). The colour tokens above this
+   line are copied from src/template.html by build.js. */
+* { box-sizing: border-box; }
+body {
+  background: var(--page); color: var(--ink); margin: 0;
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--rule) 38%, transparent); border-radius: 4px; padding: 1px 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+header.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
+header.bar h1 { font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: -.01em; margin: 0; }
+header.bar h1 small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--ink-soft); margin-top: 2px; }
+nav.pages { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+nav.pages a { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--control); color: var(--ink); text-decoration: none; font-size: 13px; }
+nav.pages a:hover { border-color: var(--ink-soft); }
+nav.pages a[aria-current] { border-color: var(--accent); color: var(--accent); }
+main.plate { background: var(--board); color: var(--board-ink); border: 1px solid var(--rule); border-radius: 14px; padding: 26px clamp(16px, 4vw, 40px) 34px; }
+main h2 { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin: 34px 0 8px; }
+main h2:first-child { margin-top: 0; }
+main h3 { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--board-soft); margin: 22px 0 6px; }
+main p, main li { max-width: 76ch; }
+main p { margin: 8px 0; }
+main ul, main ol { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }
+.lead { font-size: 16px; }
+.warn { border-left: 3px solid var(--warn); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 0 8px 8px 0; max-width: 76ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 12px 0 0; list-style: none; font-size: 14px; }
+
+/* numbered rules: the number is in the page, so a rule can be cited */
+ol.rules { list-style: none; padding-left: 0; gap: 8px; }
+ol.rules > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+ol.rules > li > .n { font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); text-align: right; text-decoration: none; }
+ol.rules > li:target > .n { color: var(--accent); font-weight: 500; }
+ol.rules > li > div > ul { margin-top: 4px; }
+
+.tablewrap { overflow-x: auto; margin: 10px 0; }
+table { border-collapse: collapse; font-size: 14px; min-width: 60%; }
+th { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--board-soft); text-align: left; }
+th, td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.soft, .soft { color: var(--board-soft); }
+td.nm { white-space: nowrap; }
+.cols { columns: 3 220px; column-gap: 28px; font-size: 14px; margin: 8px 0; }
+.cols > div { break-inside: avoid; padding: 1px 0; }
+.lvl { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.lvl.warn { color: var(--warn); } .lvl.info { color: var(--board-soft); }
+.where { font-size: 14px; color: var(--board-soft); }
+.where b { color: var(--board-ink); font-weight: 500; }
+details.recipe { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+details.recipe summary { cursor: pointer; font-weight: 500; }
+details.recipe summary span { color: var(--board-soft); font-weight: 400; font-size: 13px; margin-left: 8px; }
+details.recipe ul { list-style: none; padding-left: 0; }
+details.recipe li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 14px; }
+footer { font-size: 13px; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <h1>Known issues<small>Cooklang Recipe Flow: the stack machine</small></h1>
+    <nav class="pages" aria-label="Pages"><a href="index.html">Recipe flow</a><a href="rules.html">Machine rules</a><a href="tables.html">Weight tables</a><a href="issues.html" aria-current="page">Known issues</a><a href="https://github.com/cooklang/spec-2.0-demo">Code on GitHub</a></nav>
+  </header>
+  <main class="plate">
+<p class="lead">What is known to come out wrong, or not at all, when the stack machine runs the 27 recipes in this
+  repo. Grouped by cause.</p>
+<p>The lines marked <i>Where</i> are written by the build from the machine's own reports over 39 runs: every recipe under
+  every choice and toggle. The rest was checked by hand against those runs. The rules are on the
+  <a href="rules.html">rules page</a>, by number.</p>
+<ul class="toc">
+  <li><a href="#rules">Rules that give an odd result</a></li><li><a href="#machine">Where the machine falls short</a></li>
+  <li><a href="#tables">Tables</a></li><li><a href="#recipes">What recipes leave out</a></li>
+  <li><a href="#tests">Tests known to be wrong</a></li><li><a href="#by-recipe">By recipe</a></li>
+</ul>
+
+<h2 id="rules">Rules that give an odd result</h2>
+<p>Here the machine does what the graph and the proposals say, and the result is not what the cook does.</p>
+
+<h3 id="carry">Food comes along from the step before</h3>
+<p>Each step carries on from the one before it, unless that one named a product (<a href="rules.html#r25">machine rule 25</a>).
+  So when the next step names another container for food of its own, the earlier food moves there too
+  (<a href="rules.html#r27">machine rule 27</a>).</p>
+<ul>
+  <li><i>One-Pot Miso Soup</i>: step 1 cuts the tofu on a board, step 2 puts water in a saucepan. The tofu and the green onion are
+    in the saucepan from step 2 on, two steps before the recipe adds the tofu.</li>
+  <li><i>Pho Bo</i>: the blanched bones go onto the tray where the onion and ginger are charred.</li>
+  <li><i>Handmade Pasta Carbonara</i>: the guanciale moves into the bowl with the eggs and comes out <i>mixed</i>.</li>
+  <li><i>Green Mole with Chayote</i>: the poblano leaves the blender to simmer with the tomatillos. It is never blended, and
+    part of it ends as a by-product.</li>
+  <li><i>Chicken Stock</i>: here the rule is right. Step 2 says "the bones" with no token, and the roasted carcasses do go into
+    the stockpot.</li>
+</ul>
+<p>Naming what the earlier step made (<code>-&gt; name</code>) stops the move. The other possible rule, to leave the food unless
+  the step refers to it, fixes the first four and strands the carcasses, the warm milk of <i>Bread Rolls</i> and the lardons of
+  <i>Quiche Lorraine</i>, which their recipes mention in prose only.</p>
+<p class="where"><b>Where:</b> <a href="index.html#bread-rolls">Bread Rolls</a>: clause 2 (whole milk → large bowl), clause 2 (oat milk → large bowl) · <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: clause 6 (smoked bacon lardons → jug), clause 6 (smoked tofu → jug) · <a href="index.html#ratatouille">Ratatouille</a>: clause 2 (gros sel → grande sauteuse) · <a href="index.html#beef-stifado">Beef Stifado</a>: clause 4a (baby onions, tomatoes → saucepan), clause 5 (baby onions → saucepan) · <a href="index.html#chocolate-silk-pie">Chocolate Silk Pie</a>: clause 8 (chocolate custard → bowl #2) · <a href="index.html#green-mole-with-chayote">Green Mole with Chayote</a>: clause 7 (poblano chile → saucepan) · <a href="index.html#handmade-pasta-carbonara">Handmade Pasta Carbonara</a>: clause 7 (guanciale → bowl) · <a href="index.html#one-pot-miso-soup">One-Pot Miso Soup</a>: clause 2a (green onion, silken tofu → saucepan) · <a href="index.html#pho-bo">Pho Bo</a>: clause 2 (beef bones → tray) · <a href="index.html#chicken-stock">Chicken Stock</a>: clause 2 (chicken carcasses → stockpot).</p>
+
+<h3 id="take-back">An amount on an ingredient reference takes food back out</h3>
+<p><code>@&amp;eggs{3}</code> on an ingredient that was used before means three of those eggs, not three more (rule 25 of
+  proposal 0027). The recipes below were written to mean more.</p>
+<ul>
+  <li><i>Handmade Pasta Carbonara</i>: <code>@&amp;eggs{3}</code> takes three of the four eggs out of the pasta dough for the sauce.</li>
+  <li><i>Steak au Poivre</i>: <code>@&amp;salt{1/2%tsp}</code> takes half the salt off the steaks for the sauce.</li>
+  <li><i>Chocolate Silk Pie</i>: <code>@&amp;heavy cream{240%ml}</code> whips the cream that is already cooked into the custard.</li>
+  <li><i>Giardiniera</i>: the second <code>@&amp;kosher salt{}</code> finds none. The first lot went down the sink with the
+    soaking water.</li>
+</ul>
+<p class="where">Asked for more than there is. <b>Where:</b> <a href="index.html#mushroom-risotto">Mushroom Risotto</a>: clause 10a · <a href="index.html#thai-basil-chicken">Thai Basil Chicken</a>: clause 2, clause 4a.</p>
+<p class="where">Nothing left by that name. <b>Where:</b> <a href="index.html#giardiniera">Giardiniera</a>: clause 5.</p>
+
+<h3 id="lists">A section's ingredient list does not say which step uses what</h3>
+<p>The ingredients of a list arrive at one step with no token. The machine cannot tell which of them that step's action is
+  done to, so the action marks none of them (<a href="rules.html#r8">machine rule 8</a>). In <i>Thai Green Curry</i>
+  the thirteen paste ingredients are <i>pounded</i>, and the three that the recipe toasts first are not <i>toasted</i>.</p>
+<p class="where"><b>Where:</b> <a href="index.html#thai-green-curry">Thai Green Curry</a>: step 2.</p>
+
+<h3 id="joined">A container joins what the graph keeps apart</h3>
+<p>A step names a container that still holds food from another line of steps. The machine works on both. The chart does not
+  draw the join, because the step names the container and not what is in it.</p>
+<p class="where"><b>Where:</b> <a href="index.html#ratatouille">Ratatouille</a>: clause 3 · <a href="index.html#giardiniera">Giardiniera</a>: clause 6a.</p>
+
+<h3 id="no-action">Steps with no backtick action only move things</h3>
+<p>"Fill the <code>@&amp;shell{}</code> with the <code>@&amp;curd{}</code>" then reads as adding the shell to the curd. In the tart
+  from proposal 0027 the dish ends up in the saucepan.</p>
+<p class="where"><b>Where:</b> <a href="index.html#lemon-meringue-tart-spec-0027">Lemon Meringue Tart (spec 0027)</a>: step 1, step 2, step 3, step 4, step 5, step 6, step 7, step 8, step 9 · <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: step 1, step 2.</p>
+
+<h3 id="split">Two products from one step need a table</h3>
+<p><code>-&gt; yolks + whites</code> works because the egg row lists its parts. <code>-&gt; a + b</code> on anything else works
+  only when one is solid and the other liquid, and always gives the solids to the first name.</p>
+<p class="where">Could not tell the two apart. <b>Where:</b> in no recipe here.</p>
+<p class="where">More than two products. <b>Where:</b> in no recipe here.</p>
+
+<h3 id="declared">A product's amount disagrees with what went in</h3>
+<p class="where"><b>Where:</b> <a href="index.html#lemon-meringue-tart-spec-0027">Lemon Meringue Tart (spec 0027)</a>: clause 6.</p>
+
+<h3 id="empty">Nothing reaches the dish</h3>
+<p>The last line of steps starts from nothing, because the step that begins it does not refer to what was made before.
+  In <i>Country Loaf</i> the "Shape" section never says <code>@&amp;dough{}</code>, so the dough is a by-product.</p>
+<p class="where"><b>Where:</b> <a href="index.html#country-loaf">Country Loaf</a>.</p>
+
+<h3 id="two-homes">Things from two containers meet and no container is named</h3>
+<p>The machine works where the first one is (<a href="rules.html#r19">machine rule 19</a>). That is a guess.</p>
+<p class="where"><b>Where:</b> <a href="index.html#pancakes">Pancakes</a>: clause 4, clause 6 · <a href="index.html#green-mole-with-chayote">Green Mole with Chayote</a>: clause 11d.</p>
+
+<h2 id="machine">Where the machine falls short</h2>
+<ul>
+  <li><b>Water boils off only where the recipe says so.</b> A liquid loses weight when a timer says
+    <code>~{evaporated}</code> or a product has an amount. <i>Chicken Stock</i> simmers 3 litres of water and ends with
+    3 litres.</li>
+  <li><b><code>`Strain`</code> throws nothing away</b> unless the step names what is kept and what is left
+    (<code>-&gt; a + b</code>). The carcasses of <i>Chicken Stock</i> are in the dish: 800 g of its 4,138 g.</li>
+  <li><b>An action that names nothing touches everything in the container.</b> <i>Lemon Meringue Tart</i> says
+    <code>`Brown`</code> under the grill, meaning the meringue. The curd and the pastry come out <i>browned</i> too.</li>
+  <li><b>A cooking loss is tied to one verb.</b> The chicken row has a yield for <code>cook</code>. <i>Pupusas Revueltas</i>
+    cooks it and 700 g becomes 525 g. <i>Thai Green Curry</i> simmers it and 500 g stays 500 g.</li>
+  <li><b>Cooking changes weight and never kcal</b>, except for alcohol that boils off. What is thrown away takes its kcal with it.</li>
+  <li><b>Liquid is taken up only when it comes in by reference</b> (<code>@&amp;stock{1%ladle}</code>). A new liquid poured
+    onto rice is not.</li>
+  <li><b>Baker's percentages are not read.</b> <i>Sourdough Loaf</i> writes its dough as shares of the flour
+    (<code>@water{70%flour}</code>). The machine has no weight for those, so the dish comes out at 150 g: the starter build
+    alone.</li>
+  <li><b>Optional actions run.</b> <code>`Garnish?`</code> is treated as if it were switched on.</li>
+  <li><b>The verb comes first.</b> The machine hangs tokens on the action before them. In a language that puts the verb
+    last (German "Zwiebeln <code>`hacken`</code>") the onions would hang on the action before.</li>
+  <li><b>States are single words from the table and do not agree with the noun.</b> The French <i>Ratatouille</i> has
+    aubergines that are <i>revenu</i>. The Russian table uses short neuter forms to avoid this.</li>
+  <li><b>A recipe used as an ingredient is one material.</b> <code>@./Bases/Chicken Stock{1%l}</code> is a litre of
+    something called Chicken Stock. The machine does not run the other recipe.</li>
+  <li><b>No scaling and no unit conversion for display.</b> Everything is shown in grams.</li>
+</ul>
+
+<h2 id="tables">Tables</h2>
+<p>All the tables are stubs with made-up numbers; see <a href="tables.html">Weight tables</a>. Beyond that:</p>
+<ul>
+  <li><b>The <i>as written</i> label is too generous.</b> A volume turned into grams with a density from the table is
+    marked <i>as written</i> (61 amounts), and so is a liquid with no density, taken at 1 g per ml
+    (43 amounts). Only a weight of one, or a solid with no density, is marked <i>estimated</i>.</li>
+  <li><b>A weight of one ignores the counting word.</b> "2 large eggs" weigh the same as "2 eggs", and "1 handful" of basil
+    works only because the basil row was written for a handful.</li>
+  <li><b>Names are matched exactly as the recipe writes them.</b> The ingredient table has 6 separate rows for
+    the plain onion: <code>onions</code> <code>onion</code> <code>white onion</code> <code>лук</code> <code>yellow onion</code> <code>oignon</code>. There are no plurals, no synonyms and no languages.</li>
+  <li><b>An alternative amount is not checked.</b> <code>@butter{4%oz|115%g}</code> is weighed as 4 oz, 112 g.</li>
+</ul>
+<p class="where">Not in the ingredient table, so no kcal. <b>Where:</b> in no recipe here.</p>
+<p class="where">Amounts the tables cannot turn into grams. <b>Where:</b> <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: 1 sheet of ready-rolled shortcrust · <a href="index.html#sourdough-loaf">Sourdough Loaf</a>: 80 flour of bread flour, 20 flour of whole wheat flour, 70 flour of water, 2 flour of fine sea salt · <a href="index.html#weeknight-chili">Weeknight Chili</a>: 1 of chipotle in adobo (no weight for one).</p>
+<p class="where">Actions the verb table does not know. <b>Where:</b> in no recipe here.</p>
+<p class="where">Words in backticks that are not a parameter. <b>Where:</b> in no recipe here.</p>
+<p class="where">Heat in a container the cookware table does not mark as heatable. <b>Where:</b> <a href="index.html#thai-green-curry">Thai Green Curry</a>: `Toast` in the mortar and pestle (2).</p>
+
+<h2 id="recipes">What recipes leave out</h2>
+<p>Not wrong, but the machine has to do without.</p>
+<p class="where">A step starts a line and names no container, so the machine makes one. <b>Where:</b> <a href="index.html#pancakes">Pancakes</a>: step 1, step 3 · <a href="index.html#lemon-meringue-tart-spec-0027">Lemon Meringue Tart (spec 0027)</a>: step 1, step 2 · <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: step 1, step 2 · <a href="index.html#ratatouille">Ratatouille</a>: step 1 · <a href="index.html#chocolate-silk-pie">Chocolate Silk Pie</a>: step 6 · <a href="index.html#one-pot-miso-soup">One-Pot Miso Soup</a>: step 1 · <a href="index.html#shortcrust">Shortcrust</a>: step 1.</p>
+<p class="where">A repeat (<code>×</code>) with nothing to count the rounds from. <b>Where:</b> <a href="index.html#espresso-brownies">Espresso Brownies</a>: clause 5 · <a href="index.html#lemon-meringue-tart">Lemon Meringue Tart</a>: clause 5, clause 7b · <a href="index.html#shortcrust">Shortcrust</a>: clause 2.</p>
+<p class="where">Two durations in one clause; the machine takes the first. <b>Where:</b> <a href="index.html#lemon-meringue-tart">Lemon Meringue Tart</a>: clause 2 · <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: clause 4, clause 8 · <a href="index.html#vegetarian-chili">Vegetarian Chili</a>: clause 1 · <a href="index.html#weeknight-chili">Weeknight Chili</a>: clause 2.</p>
+<p class="where">No amount, so no weight. <b>Where:</b> <a href="index.html#borscht">Borscht</a>: солью, сметаной · <a href="index.html#bread-rolls">Bread Rolls</a>: oat milk · <a href="index.html#lemon-meringue-tart">Lemon Meringue Tart</a>: lemon zest · <a href="index.html#mushroom-risotto">Mushroom Risotto</a>: salt, black pepper, flat-leaf parsley · <a href="index.html#quiche-lorraine">Quiche Lorraine</a>: black pepper, smoked tofu, vegetarian hard cheese · <a href="index.html#ratatouille">Ratatouille</a>: sucre, poivre du moulin, basilic · <a href="index.html#weeknight-chili">Weeknight Chili</a>: sour cream, cheddar, scallions, tortilla chips · <a href="index.html#beef-stifado">Beef Stifado</a>: sea salt, black pepper, pasta, hard cheese · <a href="index.html#chocolate-silk-pie">Chocolate Silk Pie</a>: whipped cream · <a href="index.html#green-mole-with-chayote">Green Mole with Chayote</a>: pumpkin seeds · <a href="index.html#handmade-pasta-carbonara">Handmade Pasta Carbonara</a>: black pepper, pecorino · <a href="index.html#pho-bo">Pho Bo</a>: salt, Thai basil, mint, bean sprouts, lime, red chilies, hoisin sauce, Sriracha · <a href="index.html#pupusas-revueltas">Pupusas Revueltas</a>: salt, pepper, curtido, salsa · <a href="index.html#steak-au-poivre">Steak au Poivre</a>: mashed potatoes.</p>
+
+<h2 id="tests">Tests known to be wrong</h2>
+<p><code>test/progressions.js</code> checks what happens to single ingredients against expectations written from the recipe
+  text. Two checks are kept apart as known wrong, both from <a href="#carry">food that comes along</a>. The test fails if
+  either starts to pass, so the list cannot go stale.</p>
+<ul>
+  <li><i>Green Mole with Chayote</i>: the poblano should be <i>blended</i> and end in the dish.</li>
+  <li><i>Handmade Pasta Carbonara</i>: the guanciale should not be <i>mixed</i>.</li>
+</ul>
+
+<h2 id="by-recipe">By recipe</h2>
+<p>What the machine reports for each recipe with nothing switched. The same lines are in the reports panel under the chart.</p>
+<details class="recipe"><summary>Pancakes<span>2 reports</span></summary><p><a href="index.html#pancakes">Pancakes</a>: 7 clauses, 664 g in the griddle</p><ul><li><span class="lvl info">note</span><span>Steps 1, 3 start a line and name no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>Things from two containers meet with no container named (4, 6); the machine works where the first one is.</span></li></ul></details>
+<details class="recipe"><summary>Lemon Meringue Tart (spec 0027)<span>3 reports</span></summary><p><a href="index.html#lemon-meringue-tart-spec-0027">Lemon Meringue Tart (spec 0027)</a>: 9 clauses, 1230 g in the saucepan</p><ul><li><span class="lvl warn">warn</span><span>Steps 1, 2, 3, 4, 5, 6, 7, 8, 9 have no action in backticks. The machine never reads the prose, so it moves what the step names and changes nothing.</span></li><li><span class="lvl info">note</span><span>Steps 1, 2 start a line and name no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>The recipe says “curd” is 600 g, but what went in weighs 541 g by the tables. The machine keeps its own figure.</span></li></ul></details>
+<details class="recipe"><summary>Mushroom Omelette<span>nothing to report</span></summary><p><a href="index.html#mushroom-omelette">Mushroom Omelette</a>: 17 clauses, 257 g in the serving plate</p></details>
+<details class="recipe"><summary>Borscht<span>1 report</span></summary><p><a href="index.html#borscht">Borscht</a>: 21 clauses, 3969 g in the кастрюля</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: солью, сметаной.</span></li></ul></details>
+<details class="recipe"><summary>Bread Rolls<span>1 report</span></summary><p><a href="index.html#bread-rolls">Bread Rolls</a>: 8 clauses, 893 g in the baking tray</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 2 (whole milk → large bowl). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li></ul></details>
+<details class="recipe"><summary>Country Loaf<span>1 report</span></summary><p><a href="index.html#country-loaf">Country Loaf</a>: 8 clauses, 0 g in the dutch oven</p><ul><li><span class="lvl warn">warn</span><span>Nothing reaches the dish. The last line of steps starts from nothing: the step that begins it names no product made earlier (@&amp;name{}).</span></li></ul></details>
+<details class="recipe"><summary>Espresso Brownies<span>1 report</span></summary><p><a href="index.html#espresso-brownies">Espresso Brownies</a>: 8 clauses, 592 g in the 8x8-inch pan</p><ul><li><span class="lvl info">note</span><span>Clause 5 repeats (`×`) with nothing to count the rounds from.</span></li></ul></details>
+<details class="recipe"><summary>Lemon Meringue Tart<span>4 reports</span></summary><p><a href="index.html#lemon-meringue-tart">Lemon Meringue Tart</a>: 12 clauses, 1212 g in the 23 cm tart tin</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: lemon zest.</span></li><li><span class="lvl info">note</span><span>Clause 2 has two durations; the machine takes the first.</span></li><li><span class="lvl info">note</span><span>Clause 5 repeats (`×`) with nothing to count the rounds from.</span></li><li><span class="lvl info">note</span><span>Clause 7b repeats (`×`) with nothing to count the rounds from.</span></li></ul></details>
+<details class="recipe"><summary>Mushroom Risotto<span>2 reports</span></summary><p><a href="index.html#mushroom-risotto">Mushroom Risotto</a>: 14 clauses, 1923 g in the wide heavy pan</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: salt, black pepper, flat-leaf parsley.</span></li><li><span class="lvl info">note</span><span>Clause 10a asks for 30 g of the butter, but the machine has only 20 g. It takes all of it.</span></li></ul></details>
+<details class="recipe"><summary>Quiche Lorraine<span>6 reports</span></summary><p><a href="index.html#quiche-lorraine">Quiche Lorraine</a>: 7 clauses, 1032 g in the 23 cm tart tin</p><ul><li><span class="lvl warn">warn</span><span>Step 1 has no action in backticks. The machine never reads the prose, so it moves what the step names and changes nothing.</span></li><li><span class="lvl info">note</span><span>Step 1 starts a line and names no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 6 (smoked bacon lardons → jug). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: black pepper.</span></li><li><span class="lvl info">note</span><span>Clause 4 has two durations; the machine takes the first.</span></li><li><span class="lvl info">note</span><span>Clause 8 has two durations; the machine takes the first.</span></li></ul></details>
+<details class="recipe"><summary>Ratatouille<span>4 reports</span></summary><p><a href="index.html#ratatouille">Ratatouille</a>: 6 clauses, 2593 g in the grande sauteuse</p><ul><li><span class="lvl info">note</span><span>Step 1 starts a line and names no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 2 (gros sel → grande sauteuse). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: sucre, poivre du moulin, basilic.</span></li><li><span class="lvl warn">warn</span><span>Clause 3 works in the grande sauteuse, which still holds légumes poêlés from another line of steps. The chart does not join them, because the step names the container and not what is in it. If they belong together, say so with @&amp;name{}.</span></li></ul></details>
+<details class="recipe"><summary>Sourdough Loaf<span>1 report</span></summary><p><a href="index.html#sourdough-loaf">Sourdough Loaf</a>: 15 clauses, 150 g in the dutch oven</p><ul><li><span class="lvl info">note</span><span>Amounts the tables cannot turn into grams: 80 flour of bread flour, 20 flour of whole wheat flour, 70 flour of water, 2 flour of fine sea salt.</span></li></ul></details>
+<details class="recipe"><summary>Thai Green Curry<span>2 reports</span></summary><p><a href="index.html#thai-green-curry">Thai Green Curry</a>: 6 clauses, 1239 g in the wok</p><ul><li><span class="lvl info">note</span><span>Step 2 takes ingredients from a section’s list, with no token for them in the step. The machine puts them in, but it cannot tell which of them the step’s first action is done to, so that action marks none of them.</span></li><li><span class="lvl info">note</span><span>Heat in a container the cookware table does not mark as heatable: `Toast` in the mortar and pestle (2).</span></li></ul></details>
+<details class="recipe"><summary>Vegetarian Chili<span>1 report</span></summary><p><a href="index.html#vegetarian-chili">Vegetarian Chili</a>: 4 clauses, 2365 g in the dutch oven</p><ul><li><span class="lvl info">note</span><span>Clause 1 has two durations; the machine takes the first.</span></li></ul></details>
+<details class="recipe"><summary>Weeknight Chili<span>3 reports</span></summary><p><a href="index.html#weeknight-chili">Weeknight Chili</a>: 6 clauses, 2558 g in the dutch oven</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: sour cream, cheddar, scallions, tortilla chips.</span></li><li><span class="lvl info">note</span><span>Amounts the tables cannot turn into grams: 1 of chipotle in adobo (no weight for one).</span></li><li><span class="lvl info">note</span><span>Clause 2 has two durations; the machine takes the first.</span></li></ul></details>
+<details class="recipe"><summary>Beef Stifado<span>2 reports</span></summary><p><a href="index.html#beef-stifado">Beef Stifado</a>: 16 clauses, 2785 g in the saucepan</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 4a (baby onions, tomatoes → saucepan), 5 (baby onions → saucepan). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: sea salt, black pepper, pasta, hard cheese.</span></li></ul></details>
+<details class="recipe"><summary>Chocolate Silk Pie<span>3 reports</span></summary><p><a href="index.html#chocolate-silk-pie">Chocolate Silk Pie</a>: 13 clauses, 1378 g in the pie plate</p><ul><li><span class="lvl info">note</span><span>Step 6 starts a line and names no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 8 (chocolate custard → bowl #2). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: whipped cream.</span></li></ul></details>
+<details class="recipe"><summary>Giardiniera<span>2 reports</span></summary><p><a href="index.html#giardiniera">Giardiniera</a>: 14 clauses, 3643 g in the pint jars</p><ul><li><span class="lvl warn">warn</span><span>Clause 5 uses “kosher salt”, but nothing by that name is left in any container.</span></li><li><span class="lvl warn">warn</span><span>Clause 6a works in the pint jars, which still holds spiced jars from another line of steps. The chart does not join them, because the step names the container and not what is in it. If they belong together, say so with @&amp;name{}.</span></li></ul></details>
+<details class="recipe"><summary>Green Mole with Chayote<span>3 reports</span></summary><p><a href="index.html#green-mole-with-chayote">Green Mole with Chayote</a>: 31 clauses, 1751 g in the plates</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 7 (poblano chile → saucepan). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>Things from two containers meet with no container named (11d); the machine works where the first one is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: pumpkin seeds.</span></li></ul></details>
+<details class="recipe"><summary>Handmade Pasta Carbonara<span>2 reports</span></summary><p><a href="index.html#handmade-pasta-carbonara">Handmade Pasta Carbonara</a>: 19 clauses, 742 g in the frying pan</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 7 (guanciale → bowl). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: black pepper, pecorino.</span></li></ul></details>
+<details class="recipe"><summary>One-Pot Miso Soup<span>2 reports</span></summary><p><a href="index.html#one-pot-miso-soup">One-Pot Miso Soup</a>: 14 clauses, 650 g in the bowls</p><ul><li><span class="lvl info">note</span><span>Step 1 starts a line and names no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 2a (green onion, silken tofu → saucepan). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li></ul></details>
+<details class="recipe"><summary>Pho Bo<span>2 reports</span></summary><p><a href="index.html#pho-bo">Pho Bo</a>: 23 clauses, 3802 g in the bowls</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 2 (beef bones → tray). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: salt, Thai basil, mint, bean sprouts, lime, red chilies, hoisin sauce, Sriracha.</span></li></ul></details>
+<details class="recipe"><summary>Pupusas Revueltas<span>1 report</span></summary><p><a href="index.html#pupusas-revueltas">Pupusas Revueltas</a>: 18 clauses, 2717 g in the comal</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: salt, pepper, curtido, salsa.</span></li></ul></details>
+<details class="recipe"><summary>Steak au Poivre<span>1 report</span></summary><p><a href="index.html#steak-au-poivre">Steak au Poivre</a>: 18 clauses, 829 g in the frying pan</p><ul><li><span class="lvl info">note</span><span>No amount in the recipe, so no weight: mashed potatoes.</span></li></ul></details>
+<details class="recipe"><summary>Thai Basil Chicken<span>3 reports</span></summary><p><a href="index.html#thai-basil-chicken">Thai Basil Chicken</a>: 12 clauses, 1140 g in the plates</p><ul><li><span class="lvl info">note</span><span>Clause 2 asks for 1 tbsp of the brown sugar, but the machine has only 5 g. It takes all of it.</span></li><li><span class="lvl info">note</span><span>Clause 4a asks for 4 cloves of the garlic, but the machine has only 4 g. It takes all of it.</span></li><li><span class="lvl info">note</span><span>Clause 4a asks for 2 of the Thai chile, but the machine has only 5 g. It takes all of it.</span></li></ul></details>
+<details class="recipe"><summary>Chicken Stock<span>1 report</span></summary><p><a href="index.html#chicken-stock">Chicken Stock</a>: 3 clauses, 4138 g in the stockpot</p><ul><li><span class="lvl info">note</span><span>A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: 2 (chicken carcasses → stockpot). If the step starts a separate job, give the earlier result a name (-&gt; name) and it stays where it is.</span></li></ul></details>
+<details class="recipe"><summary>Shortcrust<span>2 reports</span></summary><p><a href="index.html#shortcrust">Shortcrust</a>: 3 clauses, 428 g in the unnamed container</p><ul><li><span class="lvl info">note</span><span>Step 1 starts a line and names no container, so the machine made one. Name it with #bowl{}.</span></li><li><span class="lvl info">note</span><span>Clause 2 repeats (`×`) with nothing to count the rounds from.</span></li></ul></details>
+  </main>
+  <footer>Written by <code>node build.js</code> from <code>src/pages/</code>, <code>src/tables.js</code> and a run of every recipe.</footer>
+</div>
+</body>
+</html>

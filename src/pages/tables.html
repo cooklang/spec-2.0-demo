@@ -1,0 +1,69 @@
+<p class="lead">What the stack machine has to look up to turn the amounts in a recipe into grams, and what the {{n_recipes}}
+  recipes in this repo needed from each table.</p>
+<p class="warn"><b>Every number on this page is made up.</b> The tables are stubs, written from general knowledge and just big
+  enough for the recipes here. They show which tables a recipe program needs and how big they get. Do not use them as
+  reference data. No Cooklang proposal defines these tables.</p>
+<ul class="toc">
+  <li><a href="#how">How an amount becomes grams</a></li><li><a href="#units">Units</a></li>
+  <li><a href="#density">Density</a></li><li><a href="#one">Weight of one</a></li>
+  <li><a href="#none">Amounts with no weight</a></li><li><a href="#rest">The rest of the ingredient table</a></li>
+</ul>
+
+<h2 id="how">How an amount becomes grams</h2>
+<p>Which way an amount goes depends on its unit and on what the ingredient's row has. The count is the number of amounts on
+  new ingredients in the recipes, over every choice and toggle, that went each way: {{n_amounts}} in all.</p>
+<div class="tablewrap">{{paths}}</div>
+<ul>
+  <li>An amount written both ways (<code>@butter{4%oz|115%g}</code>) uses the first one that is a weight.</li>
+  <li>A range (<code>2-3</code>) is read as its middle.</li>
+  <li>An amount on a reference goes the same way, to find the share to take. The recipes have {{n_refs}} of these. The
+    {{n_ing_refs}} that refer to an ingredient (<code>@&amp;garlic{4%cloves}</code>) are not in the counts above, and are in
+    the <i>used for</i> columns below. One that refers to a product (<code>@&amp;paste{3%tbsp}</code>) and an amount on a product
+    (<code>-&gt; curd{600%g}</code>) use the unit table only, so a volume there is read at 1 g per ml.</li>
+  <li>The ledger marks a row <i>estimated</i> when its weight came from a weight of one, or from a volume of a solid with no
+    density. See <a href="issues.html#tables">Known issues</a> for what that label gets wrong.</li>
+  <li>A unit that is the name of a group of ingredients (<code>@water{70%flour}</code>, a baker's percentage) is not read.
+    Those amounts are under <a href="#none">Amounts with no weight</a>.</li>
+</ul>
+
+<h2 id="units">Units</h2>
+<p>One table for every recipe: unit, kind, factor. {{n_units}} entries, because each spelling is its own entry
+  (<code>tbsp</code>, <code>tablespoon</code>, <code>tablespoons</code>, <code>ст.л.</code>, <code>càs</code>).</p>
+<h3>Weight, in grams</h3>
+<div class="tablewrap">{{units_mass}}</div>
+<h3>Volume, in millilitres</h3>
+<div class="tablewrap">{{units_vol}}</div>
+<h3>Words that count things</h3>
+<p>An amount with no unit, or with one of these words, is a count. The words carry no number of their own: the weight comes from
+  the ingredient's weight of one.</p>
+<p class="cols-line">{{count_units}}</p>
+<h3>Time and temperature</h3>
+<p>Used for timers only, never for weight: {{units_other}}.</p>
+
+<h2 id="density">Density</h2>
+<p>Grams per millilitre, one figure per ingredient. Needed whenever an ingredient is measured by volume.
+  {{n_density_used}} of the {{n_density}} figures in the table were used by a recipe here.</p>
+<div class="tablewrap">{{density}}</div>
+<h3>Measured by volume with no density in the table</h3>
+<p>These were taken at 1 g per ml. For water that is right. For the others it is a guess, and each needs a figure.</p>
+<div class="tablewrap">{{density_missing}}</div>
+
+<h2 id="one">Weight of one</h2>
+<p>Grams for one of a counted ingredient, and the share that is peeled or trimmed off. The machine weighs a count as
+  count × weight of one × (1 − waste). {{n_one_used}} of the {{n_one}} figures in the table were used by a recipe here.</p>
+<div class="tablewrap">{{one}}</div>
+<h3>Counted with no weight of one in the table</h3>
+<div class="tablewrap">{{one_missing}}</div>
+
+<h2 id="none">Amounts with no weight</h2>
+<p>These ingredients are in the ledger with no weight, and the dish total leaves them out.</p>
+<h3>A unit that is not in the unit table</h3>
+<div class="tablewrap">{{bad_unit}}</div>
+<h3>No amount in the recipe</h3>
+<p>{{n_no_amount}} ingredients, mostly seasoning and things to serve with: {{no_amount}}.</p>
+
+<h2 id="rest">The rest of the ingredient table</h2>
+<p>The ingredient table has {{n_rows}} rows, one per name as the recipes write it. Besides density and weight of one, the
+  machine reads these columns. They are described on the <a href="rules.html">rules page</a> and listed in
+  <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/tables.js"><code>src/tables.js</code></a>.</p>
+<div class="tablewrap">{{columns}}</div>

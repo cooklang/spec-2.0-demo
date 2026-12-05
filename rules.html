@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stack machine rules · Cooklang Recipe Flow</title>
+<meta name="description" content="Every rule the stack machine in the Cooklang spec 2.0 demo follows, in order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --page: #e8ebee;        /* steel-bench grey */
+  --ink: #1d2329;
+  --ink-soft: #5b6670;
+  --rule: #c5ccd3;
+  --board: #fbfcfc;       /* the board the chart sits on */
+  --board-dot: #dfe4e8;
+  --board-ink: #1d2329;
+  --board-soft: #66717b;
+  --line: #2b3740;        /* the main line: slate */
+  --accent: #c8452f;      /* tomato: the plate rim, focus rings */
+  --warn: #b26a12;
+  --err: #b8322a;
+  --control: #ffffff;
+  --spine-shift: -18%;    /* how much darker the slate main line sits than its base */
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+    --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+    --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #121619; --ink: #e3e8ec; --ink-soft: #9aa6b0; --rule: #313a42;
+  --board: #1b2126; --board-dot: #2a3238; --board-ink: #e3e8ec; --board-soft: #9aa6b0;
+  --line: #3d4c57; --accent: #e8664f; --warn: #e6a04f; --err: #f07a6f; --control: #1f262c; --spine-shift: 2%; color-scheme: dark;
+}
+
+
+/* The reference pages (rules, tables, known issues). The colour tokens above this
+   line are copied from src/template.html by build.js. */
+* { box-sizing: border-box; }
+body {
+  background: var(--page); color: var(--ink); margin: 0;
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--rule) 38%, transparent); border-radius: 4px; padding: 1px 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+header.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
+header.bar h1 { font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: -.01em; margin: 0; }
+header.bar h1 small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--ink-soft); margin-top: 2px; }
+nav.pages { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+nav.pages a { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--control); color: var(--ink); text-decoration: none; font-size: 13px; }
+nav.pages a:hover { border-color: var(--ink-soft); }
+nav.pages a[aria-current] { border-color: var(--accent); color: var(--accent); }
+main.plate { background: var(--board); color: var(--board-ink); border: 1px solid var(--rule); border-radius: 14px; padding: 26px clamp(16px, 4vw, 40px) 34px; }
+main h2 { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin: 34px 0 8px; }
+main h2:first-child { margin-top: 0; }
+main h3 { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--board-soft); margin: 22px 0 6px; }
+main p, main li { max-width: 76ch; }
+main p { margin: 8px 0; }
+main ul, main ol { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }
+.lead { font-size: 16px; }
+.warn { border-left: 3px solid var(--warn); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 0 8px 8px 0; max-width: 76ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 12px 0 0; list-style: none; font-size: 14px; }
+
+/* numbered rules: the number is in the page, so a rule can be cited */
+ol.rules { list-style: none; padding-left: 0; gap: 8px; }
+ol.rules > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+ol.rules > li > .n { font-family: var(--font-mono); font-size: 12px; color: var(--board-soft); text-align: right; text-decoration: none; }
+ol.rules > li:target > .n { color: var(--accent); font-weight: 500; }
+ol.rules > li > div > ul { margin-top: 4px; }
+
+.tablewrap { overflow-x: auto; margin: 10px 0; }
+table { border-collapse: collapse; font-size: 14px; min-width: 60%; }
+th { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--board-soft); text-align: left; }
+th, td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.soft, .soft { color: var(--board-soft); }
+td.nm { white-space: nowrap; }
+.cols { columns: 3 220px; column-gap: 28px; font-size: 14px; margin: 8px 0; }
+.cols > div { break-inside: avoid; padding: 1px 0; }
+.lvl { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.lvl.warn { color: var(--warn); } .lvl.info { color: var(--board-soft); }
+.where { font-size: 14px; color: var(--board-soft); }
+.where b { color: var(--board-ink); font-weight: 500; }
+details.recipe { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+details.recipe summary { cursor: pointer; font-weight: 500; }
+details.recipe summary span { color: var(--board-soft); font-weight: 400; font-size: 13px; margin-left: 8px; }
+details.recipe ul { list-style: none; padding-left: 0; }
+details.recipe li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 14px; }
+footer { font-size: 13px; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <h1>Stack machine rules<small>Cooklang Recipe Flow: the stack machine</small></h1>
+    <nav class="pages" aria-label="Pages"><a href="index.html">Recipe flow</a><a href="rules.html" aria-current="page">Machine rules</a><a href="tables.html">Weight tables</a><a href="issues.html">Known issues</a><a href="https://github.com/cooklang/spec-2.0-demo">Code on GitHub</a></nav>
+  </header>
+  <main class="plate">
+<p class="lead">The rules the stack machine follows, in the order it applies them. The machine is a sketch on top of the
+  parser, written to see what the spec 2.0 proposals let a program work out from a recipe. It is not part of any proposal.
+  The code is <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/machine.js"><code>src/machine.js</code></a>.</p>
+<p>Where a rule gives a wrong result on a recipe in this repo, <a href="issues.html">Known issues</a> says so. How an amount
+  becomes a weight is on <a href="tables.html">Weight tables</a>.</p>
+<ul class="toc">
+  <li><a href="#reads">What it reads</a></li><li><a href="#clauses">Clauses</a></li><li><a href="#backticks">Inside the backticks</a></li>
+  <li><a href="#containers">Containers</a></li><li><a href="#where">Where a clause happens</a></li><li><a href="#line">The line of steps</a></li>
+  <li><a href="#refs">References and amounts</a></li><li><a href="#push">New ingredients</a></li><li><a href="#apply">What an action does</a></li>
+  <li><a href="#products">Naming and splitting</a></li><li><a href="#ledger">The dish and the ledger</a></li>
+  <li><a href="#ops">Ops</a></li><li><a href="#verbs">The verb table</a></li>
+</ul>
+
+<h2 id="reads">What it reads</h2>
+<ol class="rules">
+  <li class="r" id="r1"><a class="n" href="#r1">1</a><div>The input is the parser's output: the recipe (sections, steps, tokens, products) and the graph. The graph says, for
+    each step, which ingredients and which earlier steps go into it. The machine never decides which step feeds which. It is the
+    same graph the chart is drawn from.</div></li>
+  <li class="r" id="r2"><a class="n" href="#r2">2</a><div>The machine reads tokens (<code>@ingredient{}</code>, <code>#cookware{}</code>, <code>~timer{}</code>), actions in
+    backticks and <code>-&gt; name</code>. It never reads the prose.</div></li>
+  <li class="r" id="r3"><a class="n" href="#r3">3</a><div>Only the steps on the chosen path run (the choices and toggles picked above the chart), in the order of the file.</div></li>
+  <li class="r" id="r4"><a class="n" href="#r4">4</a><div>A name written as <code>капусту:капуста</code> is shown as the first form and looked up in the tables as the second.</div></li>
+  <li class="r" id="r5"><a class="n" href="#r5">5</a><div>An ingredient list at the top of a section is not a step. The graph hands its ingredients to a step of that
+    section, and the machine puts them in at that step's first clause (rule 8).</div></li>
+  </ol>
+
+<h2 id="clauses">Clauses</h2>
+<ol class="rules">
+  <li class="r" id="r6"><a class="n" href="#r6">6</a><div>A step is cut into clauses. A clause is one backtick action and the tokens up to the next action. Tokens before
+    the first action belong to it. <code>`Melt` @butter{} in a #pan{} and `fry` the @garlic{}</code> is two clauses.</div></li>
+  <li class="r" id="r7"><a class="n" href="#r7">7</a><div>A step with no backtick action is one clause. If it names food, it runs as <code>add</code>: things move and nothing
+    changes. If it names none, nothing happens. The machine reports the step.</div></li>
+  <li class="r" id="r8"><a class="n" href="#r8">8</a><div>Anything the graph gives a step that has no token in the step goes to the step's first clause.</div></li>
+  <li class="r" id="r9"><a class="n" href="#r9">9</a><div>A step's <code>-&gt; name</code> belongs to its last clause. A section's <code>-&gt; name</code> is applied after
+    the last step of the section.</div></li>
+  </ol>
+
+<h2 id="backticks">Inside the backticks</h2>
+<ol class="rules">
+  <li class="r" id="r10"><a class="n" href="#r10">10</a><div>The verb is the longest run of words at the start that the <a href="#verbs">verb table</a> knows
+    (<code>`Stir in`</code>, <code>`Fold in`</code>). If the start is not known, it is the longest run at the end.</div></li>
+  <li class="r" id="r11"><a class="n" href="#r11">11</a><div>The other words are parameters: a heat level (<code>medium</code>, <code>bare simmer</code>), a temperature
+    (<code>180 °C</code>, <code>gas mark 4</code>), a lid (<code>covered</code>), a setting (<code>speed 2</code>) or a duration
+    (<code>10 minutes</code>). Any other word is reported.</div></li>
+  <li class="r" id="r12"><a class="n" href="#r12">12</a><div>A verb the table does not know runs as a transform that leaves no state. It is reported.</div></li>
+  <li class="r" id="r13"><a class="n" href="#r13">13</a><div><code>×N</code> at the end says the action is done N times. The machine shows the count and still applies the
+    state and any loss once. A bare <code>×</code> asks the machine to count the rounds: from timers named <code>every</code>
+    and <code>total</code>; or from the share a reference takes (a ladle at a time from a litre of stock is nine rounds, and
+    all of the stock moves, shown as <code>REPEAT</code>); or from a bare count on a new ingredient. With nothing to count
+    from, it is reported.</div></li>
+  <li class="r" id="r14"><a class="n" href="#r14">14</a><div><code>?</code> at the end marks an optional action. The parser keeps it in, so it runs.</div></li>
+  </ol>
+
+<h2 id="containers">Containers</h2>
+<ol class="rules">
+  <li class="r" id="r15"><a class="n" href="#r15">15</a><div>A word table sorts cookware into containers, paper and the like, tools and appliances. Only containers hold food.
+    Each container is a stack. The rest are noted the first time they appear (<code>USE</code>).</div></li>
+  <li class="r" id="r16"><a class="n" href="#r16">16</a><div>A container is made the first time it is named (<code>NEW</code>). The same name later means the same container.
+    <code>#+bowl{}</code> makes another one, shown as <i>bowl #2</i>. Optional cookware (<code>#?blowtorch{}</code>) is left out.</div></li>
+  <li class="r" id="r17"><a class="n" href="#r17">17</a><div>The table marks some containers as able to take heat (pan, pot, tray, tin). An action that needs heat in any
+    other container is reported and still runs.</div></li>
+  </ol>
+
+<h2 id="where">Where a clause happens</h2>
+<p>The first rule that applies decides. The stepper shows which one it was under each clause.</p>
+<ol class="rules">
+  <li class="r" id="r18"><a class="n" href="#r18">18</a><div>In the container the clause names. If it names several, the last one.</div></li>
+  <li class="r" id="r19"><a class="n" href="#r19">19</a><div>Else where the first thing it refers to is (<code>@&amp;name{}</code>), if the first ingredient token of
+    the clause is such a reference. For a transfer (<code>add</code>, <code>pour</code>) the thing is added to something, so the
+    place is, in this order: the container the line of steps is working in, if that is another one; the container of
+    another thing the clause refers to; the place the thing already is. A clause with no ingredient token at all uses the
+    first reference the graph gives it without a token (rule 8).</div></li>
+  <li class="r" id="r20"><a class="n" href="#r20">20</a><div>Rule 19 does not apply to some of an ingredient. <code>@&amp;salt{1/2%tsp}</code> is
+    brought to the work; it does not move the work to the salt.</div></li>
+  <li class="r" id="r21"><a class="n" href="#r21">21</a><div>A clause that only sets up equipment (<code>`Preheat`</code>, <code>`Cover`</code>) and names no food and no
+    container touches nothing (<code>CONFIGURE</code>).</div></li>
+  <li class="r" id="r22"><a class="n" href="#r22">22</a><div>Else, when the step carries on from nothing: in the container of a product the clause refers to, if that
+    product is all the container holds.</div></li>
+  <li class="r" id="r23"><a class="n" href="#r23">23</a><div>Else where the line of steps was working.</div></li>
+  <li class="r" id="r24"><a class="n" href="#r24">24</a><div>Else in a new <i>unnamed container</i>, which is reported.</div></li>
+  </ol>
+
+<h2 id="line">The line of steps</h2>
+<ol class="rules">
+  <li class="r" id="r25"><a class="n" href="#r25">25</a><div>A step starts where the step it carries on from ended. The graph says which step that is: the one
+    before it in the section, unless that one named a product. A step that carries on from nothing starts with no line.</div></li>
+  <li class="r" id="r26"><a class="n" href="#r26">26</a><div>After each clause, the line is where the clause happened.</div></li>
+  <li class="r" id="r27"><a class="n" href="#r27">27</a><div>The work so far moves along. When a clause happens somewhere other than the line's container, and
+    the clause names that container or is a combine or a transfer, everything in the line's container moves there.</div></li>
+  <li class="r" id="r28"><a class="n" href="#r28">28</a><div>A transfer that takes what it names out of the line's container leaves the rest there.
+    <code>`Remove` the @&amp;steaks{} to a #plate{}</code> leaves the fat in the pan.</div></li>
+  <li class="r" id="r29"><a class="n" href="#r29">29</a><div>A side job leaves the line alone. Side jobs are: throwing away a thing the clause refers to, and serving or
+    setting up a thing the clause refers to, when the thing is not where the line is.</div></li>
+  <li class="r" id="r30"><a class="n" href="#r30">30</a><div>When the first clause of a step names another container and brings food of its own, and the work so far
+    follows it by rule 27, the machine adds a note and reports the move. The earlier food may have been meant to stay.</div></li>
+  <li class="r" id="r31"><a class="n" href="#r31">31</a><div>When a clause names a container that still holds food from another line of steps (food that is not behind this
+    step in the graph, and that the clause does not refer to), the food stays and joins the work. The machine reports it,
+    because the chart does not draw that join.</div></li>
+  </ol>
+
+<h2 id="refs">References and amounts</h2>
+<ol class="rules">
+  <li class="r" id="r32"><a class="n" href="#r32">32</a><div><code>@&amp;name{}</code> with a product's name means everything that carries the name. If nothing does, and the
+    graph says which step made it, it means everything in the container where that step ended.</div></li>
+  <li class="r" id="r33"><a class="n" href="#r33">33</a><div><code>@&amp;name{}</code> with an ingredient's name means all of that ingredient, wherever it is now.</div></li>
+  <li class="r" id="r34"><a class="n" href="#r34">34</a><div>What a reference names moves to where the clause happens (<code>TRANSFER</code>). If it is already there, it
+    stays (<code>STAYS</code>).</div></li>
+  <li class="r" id="r35"><a class="n" href="#r35">35</a><div>An ingredient moved by its own name (rule 33) is no longer part of the product it was in.</div></li>
+  <li class="r" id="r36"><a class="n" href="#r36">36</a><div>An amount on a reference takes part of the thing and leaves the rest:
+    <ul>
+      <li>an amount the tables can turn into grams takes that share of the weight;</li>
+      <li>a bare number, when the product was made with a bare number (<code>-&gt; pancakes{8}</code>, then
+        <code>@&amp;pancakes{2}</code>), takes that fraction;</li>
+      <li>a bare number up to 1 is a fraction (<code>@&amp;dough{1/2}</code>);</li>
+      <li>an amount larger than what is there takes all of it and is reported;</li>
+      <li>an amount the tables cannot read takes all of it and is reported.</li>
+    </ul></div></li>
+  <li class="r" id="r37"><a class="n" href="#r37">37</a><div>A reference to something that is in no container any more is reported. The clause goes on without it.</div></li>
+  </ol>
+
+<h2 id="push">New ingredients</h2>
+<ol class="rules">
+  <li class="r" id="r38"><a class="n" href="#r38">38</a><div>An ingredient the graph gives the step as new enters the container where the clause happens (<code>PUSH</code>).
+    Its weight comes from its amount (see <a href="tables.html">Weight tables</a>). Its kcal is the weight times the kcal per
+    100 g in the ingredient table.</div></li>
+  <li class="r" id="r39"><a class="n" href="#r39">39</a><div>A word in the ingredient's note that says it was prepared (<code>(sliced thin)</code>, <code>(peeled)</code>)
+    becomes its first state (<code>PREP</code>).</div></li>
+  <li class="r" id="r40"><a class="n" href="#r40">40</a><div>A hidden ingredient (<code>@-salt{}</code>) and an optional one (<code>@?salt{}</code>) go in like any other and are
+    marked in the ledger.</div></li>
+  <li class="r" id="r41"><a class="n" href="#r41">41</a><div>An ingredient that is a recipe of its own (<code>@./Bases/Chicken Stock{1%l}</code>) is one material with that
+    recipe's name. The machine does not open the other recipe.</div></li>
+  <li class="r" id="r42"><a class="n" href="#r42">42</a><div>A bare amount with no name is not a material.</div></li>
+  </ol>
+
+<h2 id="apply">What an action does</h2>
+<ol class="rules">
+  <li class="r" id="r43"><a class="n" href="#r43">43</a><div>The verb table gives every verb a class:
+    <div class="tablewrap"><table>
+      <tr><th>Class</th><th>What it does</th><th>Examples</th></tr>
+      <tr><td class="nm">combine</td><td>What is in the container becomes one thing</td><td>mix, stir, fold, blend</td></tr>
+      <tr><td class="nm">transform</td><td>Changes food and keeps each thing apart</td><td>fry, bake, simmer, knead</td></tr>
+      <tr><td class="nm">transform-item</td><td>The same, for work done to one thing at a time</td><td>chop, slice, peel</td></tr>
+      <tr><td class="nm">transfer</td><td>Moves things into the container</td><td>add, pour, spoon</td></tr>
+      <tr><td class="nm">discard</td><td>Throws a part away</td><td>drain, strain, discard</td></tr>
+      <tr><td class="nm">wait</td><td>Time passes</td><td>rest, chill, prove</td></tr>
+      <tr><td class="nm">configure</td><td>Sets up equipment; no food changes</td><td>preheat, cover, wrap</td></tr>
+      <tr><td class="nm">sink</td><td>Serves the dish</td><td>serve</td></tr>
+    </table></div></div></li>
+  <li class="r" id="r44"><a class="n" href="#r44">44</a><div>The table also says what the action touches:
+    <ul>
+      <li><b>all</b>: everything in the container. You cannot simmer half a pot. This is the default for a combine.</li>
+      <li><b>named</b>: what the clause names, or everything in the container if it names nothing. This is the default for
+        the other classes.</li>
+      <li><b>new</b>: only what the clause brings in (<code>`Dissolve` the @miso{} in the dashi</code>).</li>
+    </ul></div></li>
+  <li class="r" id="r45"><a class="n" href="#r45">45</a><div>Under <b>named</b>, when the action needs heat and the clause names a solid and a liquid, the liquid is what the
+    solid cooks in and is left alone. <code>`Fry` the @garlic{} in the @oil{}</code> fries the garlic. Soaking and blanching
+    work the same way without the heat test.</div></li>
+  <li class="r" id="r46"><a class="n" href="#r46">46</a><div>An ingredient that reaches the step from a section's list (rule 8) is not touched by the action of
+    that first clause, because nothing says the action is done to it. The machine reports the step.</div></li>
+  <li class="r" id="r47"><a class="n" href="#r47">47</a><div>What is touched gets the verb's state (fried, baked, mixed) added to its list of states, once. An ingredient's
+    row in the table can replace the state for one verb: dried porcini that are soaked are <i>rehydrated</i>.</div></li>
+  <li class="r" id="r48"><a class="n" href="#r48">48</a><div>If the ingredient's row gives a yield for the verb (chicken, cooked: 75%), the weight drops to that share.
+    The figure is the whole raw-to-cooked loss, so it is taken once per verb, however many clauses use the verb.</div></li>
+  <li class="r" id="r49"><a class="n" href="#r49">49</a><div>A combine or a transfer into a container that already held food makes one thing. It keeps a product name only
+    if everything already there had the same name.</div></li>
+  <li class="r" id="r50"><a class="n" href="#r50">50</a><div>When the state is <i>kneaded</i>, <i>baked</i> or <i>set</i>, the liquids in the container become part of
+    the solid (<code>BIND</code>). From then on nothing drains out of it.</div></li>
+  <li class="r" id="r51"><a class="n" href="#r51">51</a><div>A heat level in the backticks sets the heat of the container. A lid word sets its lid.</div></li>
+  <li class="r" id="r52"><a class="n" href="#r52">52</a><div>A timer with a time is the duration; a second one in the same clause is reported. A timer named
+    <code>every</code> or <code>total</code> feeds the count of rounds. A timer with a temperature or with words
+    (<code>~{golden}</code>) is the condition to stop at. A word table sorts conditions into visual, texture, smell,
+    temperature and mass ratio; they are shown and, apart from rule 53, change nothing.</div></li>
+  <li class="r" id="r53"><a class="n" href="#r53">53</a><div>A condition with the word <i>evaporated</i> boils off what the clause has just brought in: every
+    liquid the table marks as volatile drops to its dry share (<code>EVAPORATE</code>). The kcal of its alcohol go with it.</div></li>
+  <li class="r" id="r54"><a class="n" href="#r54">54</a><div>When a volatile liquid is moved in by a reference, and something in the container has an <i>absorbs</i> figure
+    for the verb, that thing takes liquid up until it weighs that many times its dry weight (<code>ABSORB</code>). Rice with
+    <code>add: 3</code> ends at three times its weight.</div></li>
+  <li class="r" id="r55"><a class="n" href="#r55">55</a><div>A discard throws away, by the verb's entry in the table:
+    <ul>
+      <li><b>the thing named</b> (<code>discard</code>): what the clause refers to;</li>
+      <li><b>the liquid</b> (<code>drain</code>): the liquids among what the clause moves in, or in the whole container if
+        it moves nothing in. Salt and sugar in a liquid are dissolved and go with it, unless rule 50 bound them;</li>
+      <li><b>the residue</b> (<code>strain</code>): nothing, unless the step names what is kept and what is left with
+        <code>-&gt; a + b</code>.</li>
+    </ul></div></li>
+  <li class="r" id="r56"><a class="n" href="#r56">56</a><div>Wait, configure and sink change no food. They are written on the trail of each thing in the container.</div></li>
+  </ol>
+
+<h2 id="products">Naming and splitting</h2>
+<ol class="rules">
+  <li class="r" id="r57"><a class="n" href="#r57">57</a><div><code>-&gt; name</code> gives the name to everything in the container (<code>LABEL</code>).</div></li>
+  <li class="r" id="r58"><a class="n" href="#r58">58</a><div>If the product has an amount (<code>-&gt; stock{2%l}</code>) and the machine has more than that, everything in the
+    container is scaled down to it: the rest boiled off or stayed behind. If the machine has less, it keeps its own figure
+    and reports the difference. A volume on a product is read at 1 g per ml.</div></li>
+  <li class="r" id="r59"><a class="n" href="#r59">59</a><div><code>-&gt; a + b</code> splits the container two ways (<code>SPLIT</code>). First the machine looks for one
+    ingredient whose row lists both names as its parts: eggs into yolks and whites.</div></li>
+  <li class="r" id="r60"><a class="n" href="#r60">60</a><div>Failing that, the first name gets the solids and the second the liquid. Salt and sugar in a liquid are
+    dissolved and go with the liquid, unless rule 50 bound them. If the liquid's product has an amount
+    smaller than the liquid there is, the rest is thrown away when the verb is a discard, and taken up by the solids
+    otherwise (soaked mushrooms).</div></li>
+  <li class="r" id="r61"><a class="n" href="#r61">61</a><div>If there is no solid or no liquid to tell apart, the machine does not guess: everything gets the first name, and it
+    is reported. Three or more products are handled the same way.</div></li>
+  </ol>
+
+<h2 id="ledger">The dish and the ledger</h2>
+<ol class="rules">
+  <li class="r" id="r62"><a class="n" href="#r62">62</a><div>The dish is what is in the container where the graph's last step ended.</div></li>
+  <li class="r" id="r63"><a class="n" href="#r63">63</a><div>The ledger has one row for each ingredient pushed and one for each part taken from it. A row ends
+    <i>in the dish</i>, <i>thrown away</i>, <i>split</i> into its parts, as a <i>by-product</i> (it has a product name and did
+    not reach the dish), or <i>left in</i> a container.</div></li>
+  <li class="r" id="r64"><a class="n" href="#r64">64</a><div>The last column says how far to trust the row:
+    <ul>
+      <li><i>incomplete</i>: no weight;</li>
+      <li><i>no kcal</i>: the ingredient is not in the table;</li>
+      <li><i>estimated</i>: the weight came from a weight of one or from a volume of a solid with no density, or it was
+        changed later by a yield, by boiling off, by liquid taken up, by a product's amount, or by splitting into parts;</li>
+      <li><i>as written</i>: everything else. That includes a volume turned into grams with a density from the table.</li>
+    </ul></div></li>
+  <li class="r" id="r65"><a class="n" href="#r65">65</a><div>The dish line adds up the rows that end in the dish. Per serving uses <code>servings</code> from the front matter.
+    Rows with no weight or no kcal are left out and named.</div></li>
+  </ol>
+
+<h2 id="ops">Ops</h2>
+<p>Each clause is shown as a short list of ops, in this order.</p>
+<div class="tablewrap"><table>
+  <tr><th>Op</th><th>Meaning</th></tr>
+  <tr><td class="nm"><code>NEW</code></td><td>A container is made</td></tr>
+  <tr><td class="nm"><code>USE</code></td><td>A tool, an appliance or paper is named; it holds nothing</td></tr>
+  <tr><td class="nm"><code>TRANSFER</code></td><td>Something that exists moves here: a reference, or the work so far</td></tr>
+  <tr><td class="nm"><code>REPEAT</code></td><td>The same, in a number of rounds</td></tr>
+  <tr><td class="nm"><code>STAYS</code></td><td>Something the clause names is already here, or is left where it is</td></tr>
+  <tr><td class="nm"><code>PUSH</code></td><td>A new ingredient enters with its weight</td></tr>
+  <tr><td class="nm"><code>PREP</code></td><td>A state taken from the ingredient's note</td></tr>
+  <tr><td class="nm"><code>BIND</code></td><td>Liquids become part of the solid</td></tr>
+  <tr><td class="nm"><code>APPLY</code></td><td>The action, with its class, state, heat, time and condition</td></tr>
+  <tr><td class="nm"><code>WAIT</code></td><td>Time passes</td></tr>
+  <tr><td class="nm"><code>EVAPORATE</code></td><td>A liquid boils off</td></tr>
+  <tr><td class="nm"><code>ABSORB</code></td><td>Something takes up liquid</td></tr>
+  <tr><td class="nm"><code>DISCARD</code></td><td>Something leaves the recipe</td></tr>
+  <tr><td class="nm"><code>LABEL</code></td><td>What is in the container gets a product name</td></tr>
+  <tr><td class="nm"><code>SPLIT</code></td><td>What is in the container becomes two products</td></tr>
+  <tr><td class="nm"><code>SINK</code></td><td>The dish is served</td></tr>
+  <tr><td class="nm"><code>CONFIGURE</code></td><td>Equipment is set up; no food is touched</td></tr>
+  <tr><td class="nm"><code>NOTE</code></td><td>Something the reader should know about this clause</td></tr>
+</table></div>
+
+<h2 id="verbs">The verb table</h2>
+<p>140 verbs, enough for the recipes in this repo. The table is
+  <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/tables.js"><code>src/tables.js</code></a>. <i>Touches</i> is
+  rule 44.</p>
+<div class="tablewrap"><table><tr><th class="nm">Verb</th><th>Class</th><th>Leaves</th><th>Touches</th><th>Needs heat</th></tr><tr><td class="nm"><code>activate</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>add</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>ajouter</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>bake</code></td><td>transform</td><td>baked</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>beat</code></td><td>combine</td><td>beaten</td><td>named</td><td></td></tr><tr><td class="nm"><code>beat in</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>blanch</code></td><td>transform</td><td>blanched</td><td>named, solids only</td><td>yes</td></tr><tr><td class="nm"><code>blend</code></td><td>combine</td><td>blended</td><td>all</td><td></td></tr><tr><td class="nm"><code>blind bake</code></td><td>transform</td><td>baked</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>bloom</code></td><td>transform</td><td>bloomed</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>boil</code></td><td>transform</td><td>boiled</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>bring</code></td><td>transform</td><td></td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>bring together</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>brown</code></td><td>transform</td><td>browned</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>bulk ferment</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>char</code></td><td>transform</td><td>charred</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>chill</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>chop</code></td><td>transform-item</td><td>chopped</td><td>named</td><td></td></tr><tr><td class="nm"><code>cold proof</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>combine</code></td><td>combine</td><td>combined</td><td>all</td><td></td></tr><tr><td class="nm"><code>cook</code></td><td>transform</td><td>cooked</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>cool</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>cover</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>crack</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>cut</code></td><td>transform-item</td><td>cut</td><td>named</td><td></td></tr><tr><td class="nm"><code>deglaze</code></td><td>combine</td><td></td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>discard</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>dissolve</code></td><td>combine</td><td>dissolved</td><td>new</td><td></td></tr><tr><td class="nm"><code>divide</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>drain</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>drizzle</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>faire dégorger</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>faire fondre</code></td><td>transform</td><td>fondu</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>faire revenir</code></td><td>transform</td><td>revenu</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>fill</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>finish</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>flatten</code></td><td>transform</td><td>flattened</td><td>named</td><td></td></tr><tr><td class="nm"><code>fold</code></td><td>combine</td><td>folded</td><td>all</td><td></td></tr><tr><td class="nm"><code>fold in</code></td><td>combine</td><td>folded</td><td>all</td><td></td></tr><tr><td class="nm"><code>fry</code></td><td>transform</td><td>fried</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>garnish</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>heat</code></td><td>transform</td><td></td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>incorporate</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>keep</code></td><td>wait</td><td></td><td></td><td>yes</td></tr><tr><td class="nm"><code>knead</code></td><td>transform</td><td>kneaded</td><td>all</td><td></td></tr><tr><td class="nm"><code>ladle</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>lift</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>line</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>lower</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>marinate</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>mash</code></td><td>transform</td><td>mashed</td><td>all</td><td></td></tr><tr><td class="nm"><code>melt</code></td><td>transform</td><td>melted</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>mix</code></td><td>combine</td><td>mixed</td><td>all</td><td></td></tr><tr><td class="nm"><code>mound</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>pack</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>pat</code></td><td>transform-item</td><td>patted dry</td><td>named</td><td></td></tr><tr><td class="nm"><code>peel</code></td><td>transform-item</td><td>peeled</td><td>named</td><td></td></tr><tr><td class="nm"><code>place</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>pound</code></td><td>transform</td><td>pounded</td><td>all</td><td></td></tr><tr><td class="nm"><code>pour</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>pour in</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>preheat</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>prepare</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>press</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>prove</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>pulse</code></td><td>combine</td><td>blended</td><td>all</td><td></td></tr><tr><td class="nm"><code>reduce</code></td><td>transform</td><td>reduced</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>refrigerate</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>remove</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>remove the seeds</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>remove the skin</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>render</code></td><td>transform</td><td>rendered</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>rest</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>retard</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>return</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>réunir</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>rewarm</code></td><td>transform</td><td></td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>rinse</code></td><td>transform-item</td><td>rinsed</td><td>named</td><td></td></tr><tr><td class="nm"><code>roast</code></td><td>transform</td><td>roasted</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>roll</code></td><td>transform</td><td>rolled</td><td>named</td><td></td></tr><tr><td class="nm"><code>rub</code></td><td>combine</td><td>rubbed</td><td>all</td><td></td></tr><tr><td class="nm"><code>saute</code></td><td>transform</td><td>sautéed</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>sauté</code></td><td>transform</td><td>sautéed</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>scatter</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>scoop</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>score</code></td><td>transform-item</td><td>scored</td><td>named</td><td></td></tr><tr><td class="nm"><code>seal</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>sear</code></td><td>transform</td><td>seared</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>season</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>separate</code></td><td>transform</td><td></td><td>named</td><td></td></tr><tr><td class="nm"><code>serve</code></td><td>sink</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>servir</code></td><td>sink</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>set aside</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>shake</code></td><td>transform-item</td><td></td><td>named</td><td></td></tr><tr><td class="nm"><code>shape</code></td><td>transform</td><td>shaped</td><td>named</td><td></td></tr><tr><td class="nm"><code>sift together</code></td><td>combine</td><td>sifted</td><td>all</td><td></td></tr><tr><td class="nm"><code>simmer</code></td><td>transform</td><td>simmered</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>skim</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>slice</code></td><td>transform-item</td><td>sliced</td><td>named</td><td></td></tr><tr><td class="nm"><code>soak</code></td><td>transform</td><td>soaked</td><td>named, solids only</td><td></td></tr><tr><td class="nm"><code>soften</code></td><td>transform</td><td>softened</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>spoon</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>spread</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>sprinkle</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>squeeze</code></td><td>transform-item</td><td></td><td>named</td><td></td></tr><tr><td class="nm"><code>stir</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>stir in</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>stir together</code></td><td>combine</td><td>mixed</td><td>all</td><td></td></tr><tr><td class="nm"><code>strain</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>stretch and fold</code></td><td>transform</td><td>folded</td><td>all</td><td></td></tr><tr><td class="nm"><code>strew</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>stuff</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>sweat</code></td><td>transform</td><td>sweated</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>toast</code></td><td>transform</td><td>toasted</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>top</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>toss</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>transfer</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>turn</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>turn off</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>turn out</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>warm</code></td><td>transform</td><td>warmed</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>whip</code></td><td>combine</td><td>whipped</td><td>named</td><td></td></tr><tr><td class="nm"><code>whisk</code></td><td>combine</td><td>whisked</td><td>named</td><td></td></tr><tr><td class="nm"><code>wipe</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>wrap</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>варите</code></td><td>transform</td><td>сварено</td><td>all</td><td>yes</td></tr><tr><td class="nm"><code>выбросьте</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>выньте</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>дайте настояться</code></td><td>wait</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>добавьте</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>доведите</code></td><td>transform</td><td></td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>залейте</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>нарежьте</code></td><td>transform-item</td><td>нарезано</td><td>named</td><td></td></tr><tr><td class="nm"><code>обжарьте</code></td><td>transform</td><td>обжарено</td><td>named</td><td>yes</td></tr><tr><td class="nm"><code>переложите</code></td><td>transfer</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>подавайте</code></td><td>sink</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>посолите</code></td><td>combine</td><td></td><td>all</td><td></td></tr><tr><td class="nm"><code>снимите пену</code></td><td>discard</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>снимите с огня</code></td><td>configure</td><td></td><td></td><td></td></tr><tr><td class="nm"><code>тушите</code></td><td>transform</td><td>потушено</td><td>all</td><td>yes</td></tr></table></div>
+  </main>
+  <footer>Written by <code>node build.js</code> from <code>src/pages/</code>, <code>src/tables.js</code> and a run of every recipe.</footer>
+</div>
+</body>
+</html>

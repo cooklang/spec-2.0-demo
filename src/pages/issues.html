@@ -1,0 +1,144 @@
+<p class="lead">What is known to come out wrong, or not at all, when the stack machine runs the {{n_recipes}} recipes in this
+  repo. Grouped by cause.</p>
+<p>The lines marked <i>Where</i> are written by the build from the machine's own reports over {{n_runs}} runs: every recipe under
+  every choice and toggle. The rest was checked by hand against those runs. The rules are on the
+  <a href="rules.html">rules page</a>, by number.</p>
+<ul class="toc">
+  <li><a href="#rules">Rules that give an odd result</a></li><li><a href="#machine">Where the machine falls short</a></li>
+  <li><a href="#tables">Tables</a></li><li><a href="#recipes">What recipes leave out</a></li>
+  <li><a href="#tests">Tests known to be wrong</a></li><li><a href="#by-recipe">By recipe</a></li>
+</ul>
+
+<h2 id="rules">Rules that give an odd result</h2>
+<p>Here the machine does what the graph and the proposals say, and the result is not what the cook does.</p>
+
+<h3 id="carry">Food comes along from the step before</h3>
+<p>Each step carries on from the one before it, unless that one named a product (<a href="rules.html#{{id:carry}}">machine rule {{ref:carry}}</a>).
+  So when the next step names another container for food of its own, the earlier food moves there too
+  (<a href="rules.html#{{id:follow}}">machine rule {{ref:follow}}</a>).</p>
+<ul>
+  <li><i>One-Pot Miso Soup</i>: step 1 cuts the tofu on a board, step 2 puts water in a saucepan. The tofu and the green onion are
+    in the saucepan from step 2 on, two steps before the recipe adds the tofu.</li>
+  <li><i>Pho Bo</i>: the blanched bones go onto the tray where the onion and ginger are charred.</li>
+  <li><i>Handmade Pasta Carbonara</i>: the guanciale moves into the bowl with the eggs and comes out <i>mixed</i>.</li>
+  <li><i>Green Mole with Chayote</i>: the poblano leaves the blender to simmer with the tomatillos. It is never blended, and
+    part of it ends as a by-product.</li>
+  <li><i>Chicken Stock</i>: here the rule is right. Step 2 says "the bones" with no token, and the roasted carcasses do go into
+    the stockpot.</li>
+</ul>
+<p>Naming what the earlier step made (<code>-&gt; name</code>) stops the move. The other possible rule, to leave the food unless
+  the step refers to it, fixes the first four and strands the carcasses, the warm milk of <i>Bread Rolls</i> and the lardons of
+  <i>Quiche Lorraine</i>, which their recipes mention in prose only.</p>
+<p class="where">{{where:carried}}</p>
+
+<h3 id="take-back">An amount on an ingredient reference takes food back out</h3>
+<p><code>@&amp;eggs{3}</code> on an ingredient that was used before means three of those eggs, not three more (rule 25 of
+  proposal 0027). The recipes below were written to mean more.</p>
+<ul>
+  <li><i>Handmade Pasta Carbonara</i>: <code>@&amp;eggs{3}</code> takes three of the four eggs out of the pasta dough for the sauce.</li>
+  <li><i>Steak au Poivre</i>: <code>@&amp;salt{1/2%tsp}</code> takes half the salt off the steaks for the sauce.</li>
+  <li><i>Chocolate Silk Pie</i>: <code>@&amp;heavy cream{240%ml}</code> whips the cream that is already cooked into the custard.</li>
+  <li><i>Giardiniera</i>: the second <code>@&amp;kosher salt{}</code> finds none. The first lot went down the sink with the
+    soaking water.</li>
+</ul>
+<p class="where">Asked for more than there is. {{where:tooMuch}}</p>
+<p class="where">Nothing left by that name. {{where:missingRef}}</p>
+
+<h3 id="lists">A section's ingredient list does not say which step uses what</h3>
+<p>The ingredients of a list arrive at one step with no token. The machine cannot tell which of them that step's action is
+  done to, so the action marks none of them (<a href="rules.html#{{id:extra}}">machine rule {{ref:extra}}</a>). In <i>Thai Green Curry</i>
+  the thirteen paste ingredients are <i>pounded</i>, and the three that the recipe toasts first are not <i>toasted</i>.</p>
+<p class="where">{{where:listed}}</p>
+
+<h3 id="joined">A container joins what the graph keeps apart</h3>
+<p>A step names a container that still holds food from another line of steps. The machine works on both. The chart does not
+  draw the join, because the step names the container and not what is in it.</p>
+<p class="where">{{where:joined}}</p>
+
+<h3 id="no-action">Steps with no backtick action only move things</h3>
+<p>"Fill the <code>@&amp;shell{}</code> with the <code>@&amp;curd{}</code>" then reads as adding the shell to the curd. In the tart
+  from proposal 0027 the dish ends up in the saucepan.</p>
+<p class="where">{{where:noAction}}</p>
+
+<h3 id="split">Two products from one step need a table</h3>
+<p><code>-&gt; yolks + whites</code> works because the egg row lists its parts. <code>-&gt; a + b</code> on anything else works
+  only when one is solid and the other liquid, and always gives the solids to the first name.</p>
+<p class="where">Could not tell the two apart. {{where:cantSplit}}</p>
+<p class="where">More than two products. {{where:threeWay}}</p>
+
+<h3 id="declared">A product's amount disagrees with what went in</h3>
+<p class="where">{{where:declared}}</p>
+
+<h3 id="empty">Nothing reaches the dish</h3>
+<p>The last line of steps starts from nothing, because the step that begins it does not refer to what was made before.
+  In <i>Country Loaf</i> the "Shape" section never says <code>@&amp;dough{}</code>, so the dough is a by-product.</p>
+<p class="where">{{where:emptyDish}}</p>
+
+<h3 id="two-homes">Things from two containers meet and no container is named</h3>
+<p>The machine works where the first one is (<a href="rules.html#{{id:first-ref}}">machine rule {{ref:first-ref}}</a>). That is a guess.</p>
+<p class="where">{{where:twoHomes}}</p>
+
+<h2 id="machine">Where the machine falls short</h2>
+<ul>
+  <li><b>Water boils off only where the recipe says so.</b> A liquid loses weight when a timer says
+    <code>~{evaporated}</code> or a product has an amount. <i>Chicken Stock</i> simmers 3 litres of water and ends with
+    3 litres.</li>
+  <li><b><code>`Strain`</code> throws nothing away</b> unless the step names what is kept and what is left
+    (<code>-&gt; a + b</code>). The carcasses of <i>Chicken Stock</i> are in the dish: 800 g of its 4,138 g.</li>
+  <li><b>An action that names nothing touches everything in the container.</b> <i>Lemon Meringue Tart</i> says
+    <code>`Brown`</code> under the grill, meaning the meringue. The curd and the pastry come out <i>browned</i> too.</li>
+  <li><b>A cooking loss is tied to one verb.</b> The chicken row has a yield for <code>cook</code>. <i>Pupusas Revueltas</i>
+    cooks it and 700 g becomes 525 g. <i>Thai Green Curry</i> simmers it and 500 g stays 500 g.</li>
+  <li><b>Cooking changes weight and never kcal</b>, except for alcohol that boils off. What is thrown away takes its kcal with it.</li>
+  <li><b>Liquid is taken up only when it comes in by reference</b> (<code>@&amp;stock{1%ladle}</code>). A new liquid poured
+    onto rice is not.</li>
+  <li><b>Baker's percentages are not read.</b> <i>Sourdough Loaf</i> writes its dough as shares of the flour
+    (<code>@water{70%flour}</code>). The machine has no weight for those, so the dish comes out at 150 g: the starter build
+    alone.</li>
+  <li><b>Optional actions run.</b> <code>`Garnish?`</code> is treated as if it were switched on.</li>
+  <li><b>The verb comes first.</b> The machine hangs tokens on the action before them. In a language that puts the verb
+    last (German "Zwiebeln <code>`hacken`</code>") the onions would hang on the action before.</li>
+  <li><b>States are single words from the table and do not agree with the noun.</b> The French <i>Ratatouille</i> has
+    aubergines that are <i>revenu</i>. The Russian table uses short neuter forms to avoid this.</li>
+  <li><b>A recipe used as an ingredient is one material.</b> <code>@./Bases/Chicken Stock{1%l}</code> is a litre of
+    something called Chicken Stock. The machine does not run the other recipe.</li>
+  <li><b>No scaling and no unit conversion for display.</b> Everything is shown in grams.</li>
+</ul>
+
+<h2 id="tables">Tables</h2>
+<p>All the tables are stubs with made-up numbers; see <a href="tables.html">Weight tables</a>. Beyond that:</p>
+<ul>
+  <li><b>The <i>as written</i> label is too generous.</b> A volume turned into grams with a density from the table is
+    marked <i>as written</i> ({{n_via_density}} amounts), and so is a liquid with no density, taken at 1 g per ml
+    ({{n_via_liquid}} amounts). Only a weight of one, or a solid with no density, is marked <i>estimated</i>.</li>
+  <li><b>A weight of one ignores the counting word.</b> "2 large eggs" weigh the same as "2 eggs", and "1 handful" of basil
+    works only because the basil row was written for a handful.</li>
+  <li><b>Names are matched exactly as the recipe writes them.</b> The ingredient table has {{n_onion_rows}} separate rows for
+    the plain onion: {{onion_rows}}. There are no plurals, no synonyms and no languages.</li>
+  <li><b>An alternative amount is not checked.</b> <code>@butter{4%oz|115%g}</code> is weighed as 4 oz, 112 g.</li>
+</ul>
+<p class="where">Not in the ingredient table, so no kcal. {{where:noRow}}</p>
+<p class="where">Amounts the tables cannot turn into grams. {{where:unit}}</p>
+<p class="where">Actions the verb table does not know. {{where:unknownVerb}}</p>
+<p class="where">Words in backticks that are not a parameter. {{where:unknownWord}}</p>
+<p class="where">Heat in a container the cookware table does not mark as heatable. {{where:cold}}</p>
+
+<h2 id="recipes">What recipes leave out</h2>
+<p>Not wrong, but the machine has to do without.</p>
+<p class="where">A step starts a line and names no container, so the machine makes one. {{where:unnamed}}</p>
+<p class="where">A repeat (<code>×</code>) with nothing to count the rounds from. {{where:noRounds}}</p>
+<p class="where">Two durations in one clause; the machine takes the first. {{where:twoDurations}}</p>
+<p class="where">No amount, so no weight. {{where:noQty}}</p>
+
+<h2 id="tests">Tests known to be wrong</h2>
+<p><code>test/progressions.js</code> checks what happens to single ingredients against expectations written from the recipe
+  text. Two checks are kept apart as known wrong, both from <a href="#carry">food that comes along</a>. The test fails if
+  either starts to pass, so the list cannot go stale.</p>
+<ul>
+  <li><i>Green Mole with Chayote</i>: the poblano should be <i>blended</i> and end in the dish.</li>
+  <li><i>Handmade Pasta Carbonara</i>: the guanciale should not be <i>mixed</i>.</li>
+</ul>
+
+<h2 id="by-recipe">By recipe</h2>
+<p>What the machine reports for each recipe with nothing switched. The same lines are in the reports panel under the chart.</p>
+{{by_recipe}}

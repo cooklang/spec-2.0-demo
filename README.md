@@ -98,6 +98,17 @@ The second board on the page is a sketch. **No proposal defines it.** It is ther
 show what the marks are enough for once a program stops drawing a recipe and starts
 running it.
 
+Three pages go with it. The build writes them, and fills in every count and list from
+`src/tables.js` and a run of every recipe:
+
+- [Machine rules](https://cooklang.github.io/spec-2.0-demo/rules.html): every rule the
+  machine follows, numbered, with the verb table. The list below is the short version.
+- [Weight tables](https://cooklang.github.io/spec-2.0-demo/tables.html): the unit,
+  density and weight-of-one tables it needs to turn amounts into grams, and what the
+  recipes here needed from each.
+- [Known issues](https://cooklang.github.io/spec-2.0-demo/issues.html): what comes out
+  wrong, grouped by cause, with the recipes where it happens.
+
 - **Every container is a stack.** `#frying pan{}` makes one the first time it is named.
   Tools, appliances and paper hold nothing.
 - **The recipe runs one clause at a time.** A clause is a backtick action and the tokens
@@ -196,7 +207,11 @@ Drawing every example is a cheap way to test a proposal. These came out of it:
 
 ```
 index.html             the built page (open it, or serve it with GitHub Pages)
+rules.html             built: every rule the stack machine follows
+tables.html            built: the tables the machine needs to weigh a recipe
+issues.html            built: what is known to come out wrong
 build.js               node build.js: inlines the parser, src/ and every recipe into index.html
+                       and writes the three pages; --check fails if any of them is out of date
 vendor/                the parser: cooklang-rs spec-2.0 built to wasm (see vendor/README.md)
 src/parser.js          loads the wasm and calls Parser.parse_spec2
 src/adapter.js         turns the parser's recipe and graph into steps and boxes to draw
@@ -206,6 +221,8 @@ src/machine.js         the stack machine: a run of the parser's recipe and graph
 src/tables.js          what the machine looks up: verbs, cookware words, units,
                        ingredients (every number is illustrative)
 src/machine-view.js    the stepper, the ledger and the machine's reports as HTML
+src/pages.js           fills the three pages from src/tables.js and a run of every recipe
+src/pages/             their text and stylesheet
 src/template.html      the page: styles, controls, panels
 recipes/demo/          Pancakes, an omelette that uses every op of the machine, and the
                        tart from proposal 0027 with its own table
@@ -218,6 +235,7 @@ test/machine.js        npm test: the machine on the same runs; what reaches the 
                        against test/golden/ (--update rewrites it)
 test/progressions.js   npm test: what happens to single ingredients (states, weight, where
                        they end), against expectations written from the recipes
+build.js --check       npm test: the built pages match the sources
 test/graphs.js         node test/graphs.js [name]: each recipe's graph and reports
 test/parity.js         npm run parity: the parser's graphs, dishes, by-products and swaps
                        against the first JS reading
@@ -231,7 +249,7 @@ wasm as the page. Rebuilding the parser needs Rust and wasm-pack; see `vendor/RE
 
 After changing the page, run `node build.js`, then `./social/render-og.sh` if the
 pancake chart changed (it needs Google Chrome; set `CHROME` to its path off macOS).
-GitHub serves `index.html` and `og.png` from `main` with Pages, so pushing publishes both.
+GitHub serves `index.html`, the three pages and `og.png` from `main` with Pages, so pushing publishes them.
 
 `CookParser.parse(source, selection)` returns the parser's JSON,
 `CookAdapter.analyse(json)` the steps and boxes, and `CookDag.renderHTML(analysis)` the
@@ -248,7 +266,8 @@ optional actions (`` `Garnish?` ``) as if they were on, reads verb-first languag
 (a German "Zwiebeln `hacken`" would hang the onions on the wrong action), and knows
 nothing about sub-recipes beyond their name. `` `Strain` `` throws nothing away unless
 the step names what is kept and what is left (`-> a + b`), so the bones of *Chicken Stock*
-stay in the stock.
+stay in the stock. The full list is on the
+[known issues](https://cooklang.github.io/spec-2.0-demo/issues.html) page.
 
 The parser branch is a draft that tracks the proposals and is not released. Not there
 yet:

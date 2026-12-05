@@ -1,0 +1,252 @@
+<p class="lead">The rules the stack machine follows, in the order it applies them. The machine is a sketch on top of the
+  parser, written to see what the spec 2.0 proposals let a program work out from a recipe. It is not part of any proposal.
+  The code is <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/machine.js"><code>src/machine.js</code></a>.</p>
+<p>Where a rule gives a wrong result on a recipe in this repo, <a href="issues.html">Known issues</a> says so. How an amount
+  becomes a weight is on <a href="tables.html">Weight tables</a>.</p>
+<ul class="toc">
+  <li><a href="#reads">What it reads</a></li><li><a href="#clauses">Clauses</a></li><li><a href="#backticks">Inside the backticks</a></li>
+  <li><a href="#containers">Containers</a></li><li><a href="#where">Where a clause happens</a></li><li><a href="#line">The line of steps</a></li>
+  <li><a href="#refs">References and amounts</a></li><li><a href="#push">New ingredients</a></li><li><a href="#apply">What an action does</a></li>
+  <li><a href="#products">Naming and splitting</a></li><li><a href="#ledger">The dish and the ledger</a></li>
+  <li><a href="#ops">Ops</a></li><li><a href="#verbs">The verb table</a></li>
+</ul>
+
+<h2 id="reads">What it reads</h2>
+<ol class="rules">
+  <li class="r">The input is the parser's output: the recipe (sections, steps, tokens, products) and the graph. The graph says, for
+    each step, which ingredients and which earlier steps go into it. The machine never decides which step feeds which. It is the
+    same graph the chart is drawn from.</li>
+  <li class="r">The machine reads tokens (<code>@ingredient{}</code>, <code>#cookware{}</code>, <code>~timer{}</code>), actions in
+    backticks and <code>-&gt; name</code>. It never reads the prose.</li>
+  <li class="r">Only the steps on the chosen path run (the choices and toggles picked above the chart), in the order of the file.</li>
+  <li class="r">A name written as <code>капусту:капуста</code> is shown as the first form and looked up in the tables as the second.</li>
+  <li class="r">An ingredient list at the top of a section is not a step. The graph hands its ingredients to a step of that
+    section, and the machine puts them in at that step's first clause (rule {{ref:extra}}).</li>
+</ol>
+
+<h2 id="clauses">Clauses</h2>
+<ol class="rules">
+  <li class="r">A step is cut into clauses. A clause is one backtick action and the tokens up to the next action. Tokens before
+    the first action belong to it. <code>`Melt` @butter{} in a #pan{} and `fry` the @garlic{}</code> is two clauses.</li>
+  <li class="r">A step with no backtick action is one clause. If it names food, it runs as <code>add</code>: things move and nothing
+    changes. If it names none, nothing happens. The machine reports the step.</li>
+  <li class="r" id="extra">Anything the graph gives a step that has no token in the step goes to the step's first clause.</li>
+  <li class="r">A step's <code>-&gt; name</code> belongs to its last clause. A section's <code>-&gt; name</code> is applied after
+    the last step of the section.</li>
+</ol>
+
+<h2 id="backticks">Inside the backticks</h2>
+<ol class="rules">
+  <li class="r">The verb is the longest run of words at the start that the <a href="#verbs">verb table</a> knows
+    (<code>`Stir in`</code>, <code>`Fold in`</code>). If the start is not known, it is the longest run at the end.</li>
+  <li class="r">The other words are parameters: a heat level (<code>medium</code>, <code>bare simmer</code>), a temperature
+    (<code>180 °C</code>, <code>gas mark 4</code>), a lid (<code>covered</code>), a setting (<code>speed 2</code>) or a duration
+    (<code>10 minutes</code>). Any other word is reported.</li>
+  <li class="r">A verb the table does not know runs as a transform that leaves no state. It is reported.</li>
+  <li class="r"><code>×N</code> at the end says the action is done N times. The machine shows the count and still applies the
+    state and any loss once. A bare <code>×</code> asks the machine to count the rounds: from timers named <code>every</code>
+    and <code>total</code>; or from the share a reference takes (a ladle at a time from a litre of stock is nine rounds, and
+    all of the stock moves, shown as <code>REPEAT</code>); or from a bare count on a new ingredient. With nothing to count
+    from, it is reported.</li>
+  <li class="r"><code>?</code> at the end marks an optional action. The parser keeps it in, so it runs.</li>
+</ol>
+
+<h2 id="containers">Containers</h2>
+<ol class="rules">
+  <li class="r">A word table sorts cookware into containers, paper and the like, tools and appliances. Only containers hold food.
+    Each container is a stack. The rest are noted the first time they appear (<code>USE</code>).</li>
+  <li class="r">A container is made the first time it is named (<code>NEW</code>). The same name later means the same container.
+    <code>#+bowl{}</code> makes another one, shown as <i>bowl #2</i>. Optional cookware (<code>#?blowtorch{}</code>) is left out.</li>
+  <li class="r">The table marks some containers as able to take heat (pan, pot, tray, tin). An action that needs heat in any
+    other container is reported and still runs.</li>
+</ol>
+
+<h2 id="where">Where a clause happens</h2>
+<p>The first rule that applies decides. The stepper shows which one it was under each clause.</p>
+<ol class="rules">
+  <li class="r">In the container the clause names. If it names several, the last one.</li>
+  <li class="r" id="first-ref">Else where the first thing it refers to is (<code>@&amp;name{}</code>), if the first ingredient token of
+    the clause is such a reference. For a transfer (<code>add</code>, <code>pour</code>) the thing is added to something, so the
+    place is, in this order: the container the line of steps is working in, if that is another one; the container of
+    another thing the clause refers to; the place the thing already is. A clause with no ingredient token at all uses the
+    first reference the graph gives it without a token (rule {{ref:extra}}).</li>
+  <li class="r" id="some-of">Rule {{ref:first-ref}} does not apply to some of an ingredient. <code>@&amp;salt{1/2%tsp}</code> is
+    brought to the work; it does not move the work to the salt.</li>
+  <li class="r">A clause that only sets up equipment (<code>`Preheat`</code>, <code>`Cover`</code>) and names no food and no
+    container touches nothing (<code>CONFIGURE</code>).</li>
+  <li class="r">Else, when the step carries on from nothing: in the container of a product the clause refers to, if that
+    product is all the container holds.</li>
+  <li class="r">Else where the line of steps was working.</li>
+  <li class="r">Else in a new <i>unnamed container</i>, which is reported.</li>
+</ol>
+
+<h2 id="line">The line of steps</h2>
+<ol class="rules">
+  <li class="r" id="carry">A step starts where the step it carries on from ended. The graph says which step that is: the one
+    before it in the section, unless that one named a product. A step that carries on from nothing starts with no line.</li>
+  <li class="r">After each clause, the line is where the clause happened.</li>
+  <li class="r" id="follow">The work so far moves along. When a clause happens somewhere other than the line's container, and
+    the clause names that container or is a combine or a transfer, everything in the line's container moves there.</li>
+  <li class="r">A transfer that takes what it names out of the line's container leaves the rest there.
+    <code>`Remove` the @&amp;steaks{} to a #plate{}</code> leaves the fat in the pan.</li>
+  <li class="r">A side job leaves the line alone. Side jobs are: throwing away a thing the clause refers to, and serving or
+    setting up a thing the clause refers to, when the thing is not where the line is.</li>
+  <li class="r">When the first clause of a step names another container and brings food of its own, and the work so far
+    follows it by rule {{ref:follow}}, the machine adds a note and reports the move. The earlier food may have been meant to stay.</li>
+  <li class="r">When a clause names a container that still holds food from another line of steps (food that is not behind this
+    step in the graph, and that the clause does not refer to), the food stays and joins the work. The machine reports it,
+    because the chart does not draw that join.</li>
+</ol>
+
+<h2 id="refs">References and amounts</h2>
+<ol class="rules">
+  <li class="r"><code>@&amp;name{}</code> with a product's name means everything that carries the name. If nothing does, and the
+    graph says which step made it, it means everything in the container where that step ended.</li>
+  <li class="r" id="ing-ref"><code>@&amp;name{}</code> with an ingredient's name means all of that ingredient, wherever it is now.</li>
+  <li class="r">What a reference names moves to where the clause happens (<code>TRANSFER</code>). If it is already there, it
+    stays (<code>STAYS</code>).</li>
+  <li class="r">An ingredient moved by its own name (rule {{ref:ing-ref}}) is no longer part of the product it was in.</li>
+  <li class="r">An amount on a reference takes part of the thing and leaves the rest:
+    <ul>
+      <li>an amount the tables can turn into grams takes that share of the weight;</li>
+      <li>a bare number, when the product was made with a bare number (<code>-&gt; pancakes{8}</code>, then
+        <code>@&amp;pancakes{2}</code>), takes that fraction;</li>
+      <li>a bare number up to 1 is a fraction (<code>@&amp;dough{1/2}</code>);</li>
+      <li>an amount larger than what is there takes all of it and is reported;</li>
+      <li>an amount the tables cannot read takes all of it and is reported.</li>
+    </ul></li>
+  <li class="r">A reference to something that is in no container any more is reported. The clause goes on without it.</li>
+</ol>
+
+<h2 id="push">New ingredients</h2>
+<ol class="rules">
+  <li class="r">An ingredient the graph gives the step as new enters the container where the clause happens (<code>PUSH</code>).
+    Its weight comes from its amount (see <a href="tables.html">Weight tables</a>). Its kcal is the weight times the kcal per
+    100 g in the ingredient table.</li>
+  <li class="r">A word in the ingredient's note that says it was prepared (<code>(sliced thin)</code>, <code>(peeled)</code>)
+    becomes its first state (<code>PREP</code>).</li>
+  <li class="r">A hidden ingredient (<code>@-salt{}</code>) and an optional one (<code>@?salt{}</code>) go in like any other and are
+    marked in the ledger.</li>
+  <li class="r">An ingredient that is a recipe of its own (<code>@./Bases/Chicken Stock{1%l}</code>) is one material with that
+    recipe's name. The machine does not open the other recipe.</li>
+  <li class="r">A bare amount with no name is not a material.</li>
+</ol>
+
+<h2 id="apply">What an action does</h2>
+<ol class="rules">
+  <li class="r">The verb table gives every verb a class:
+    <div class="tablewrap"><table>
+      <tr><th>Class</th><th>What it does</th><th>Examples</th></tr>
+      <tr><td class="nm">combine</td><td>What is in the container becomes one thing</td><td>mix, stir, fold, blend</td></tr>
+      <tr><td class="nm">transform</td><td>Changes food and keeps each thing apart</td><td>fry, bake, simmer, knead</td></tr>
+      <tr><td class="nm">transform-item</td><td>The same, for work done to one thing at a time</td><td>chop, slice, peel</td></tr>
+      <tr><td class="nm">transfer</td><td>Moves things into the container</td><td>add, pour, spoon</td></tr>
+      <tr><td class="nm">discard</td><td>Throws a part away</td><td>drain, strain, discard</td></tr>
+      <tr><td class="nm">wait</td><td>Time passes</td><td>rest, chill, prove</td></tr>
+      <tr><td class="nm">configure</td><td>Sets up equipment; no food changes</td><td>preheat, cover, wrap</td></tr>
+      <tr><td class="nm">sink</td><td>Serves the dish</td><td>serve</td></tr>
+    </table></div></li>
+  <li class="r" id="marks">The table also says what the action touches:
+    <ul>
+      <li><b>all</b>: everything in the container. You cannot simmer half a pot. This is the default for a combine.</li>
+      <li><b>named</b>: what the clause names, or everything in the container if it names nothing. This is the default for
+        the other classes.</li>
+      <li><b>new</b>: only what the clause brings in (<code>`Dissolve` the @miso{} in the dashi</code>).</li>
+    </ul></li>
+  <li class="r">Under <b>named</b>, when the action needs heat and the clause names a solid and a liquid, the liquid is what the
+    solid cooks in and is left alone. <code>`Fry` the @garlic{} in the @oil{}</code> fries the garlic. Soaking and blanching
+    work the same way without the heat test.</li>
+  <li class="r">An ingredient that reaches the step from a section's list (rule {{ref:extra}}) is not touched by the action of
+    that first clause, because nothing says the action is done to it. The machine reports the step.</li>
+  <li class="r">What is touched gets the verb's state (fried, baked, mixed) added to its list of states, once. An ingredient's
+    row in the table can replace the state for one verb: dried porcini that are soaked are <i>rehydrated</i>.</li>
+  <li class="r">If the ingredient's row gives a yield for the verb (chicken, cooked: 75%), the weight drops to that share.
+    The figure is the whole raw-to-cooked loss, so it is taken once per verb, however many clauses use the verb.</li>
+  <li class="r">A combine or a transfer into a container that already held food makes one thing. It keeps a product name only
+    if everything already there had the same name.</li>
+  <li class="r" id="bind">When the state is <i>kneaded</i>, <i>baked</i> or <i>set</i>, the liquids in the container become part of
+    the solid (<code>BIND</code>). From then on nothing drains out of it.</li>
+  <li class="r">A heat level in the backticks sets the heat of the container. A lid word sets its lid.</li>
+  <li class="r">A timer with a time is the duration; a second one in the same clause is reported. A timer named
+    <code>every</code> or <code>total</code> feeds the count of rounds. A timer with a temperature or with words
+    (<code>~{golden}</code>) is the condition to stop at. A word table sorts conditions into visual, texture, smell,
+    temperature and mass ratio; they are shown and, apart from rule {{ref:evaporate}}, change nothing.</li>
+  <li class="r" id="evaporate">A condition with the word <i>evaporated</i> boils off what the clause has just brought in: every
+    liquid the table marks as volatile drops to its dry share (<code>EVAPORATE</code>). The kcal of its alcohol go with it.</li>
+  <li class="r">When a volatile liquid is moved in by a reference, and something in the container has an <i>absorbs</i> figure
+    for the verb, that thing takes liquid up until it weighs that many times its dry weight (<code>ABSORB</code>). Rice with
+    <code>add: 3</code> ends at three times its weight.</li>
+  <li class="r">A discard throws away, by the verb's entry in the table:
+    <ul>
+      <li><b>the thing named</b> (<code>discard</code>): what the clause refers to;</li>
+      <li><b>the liquid</b> (<code>drain</code>): the liquids among what the clause moves in, or in the whole container if
+        it moves nothing in. Salt and sugar in a liquid are dissolved and go with it, unless rule {{ref:bind}} bound them;</li>
+      <li><b>the residue</b> (<code>strain</code>): nothing, unless the step names what is kept and what is left with
+        <code>-&gt; a + b</code>.</li>
+    </ul></li>
+  <li class="r">Wait, configure and sink change no food. They are written on the trail of each thing in the container.</li>
+</ol>
+
+<h2 id="products">Naming and splitting</h2>
+<ol class="rules">
+  <li class="r"><code>-&gt; name</code> gives the name to everything in the container (<code>LABEL</code>).</li>
+  <li class="r">If the product has an amount (<code>-&gt; stock{2%l}</code>) and the machine has more than that, everything in the
+    container is scaled down to it: the rest boiled off or stayed behind. If the machine has less, it keeps its own figure
+    and reports the difference. A volume on a product is read at 1 g per ml.</li>
+  <li class="r"><code>-&gt; a + b</code> splits the container two ways (<code>SPLIT</code>). First the machine looks for one
+    ingredient whose row lists both names as its parts: eggs into yolks and whites.</li>
+  <li class="r">Failing that, the first name gets the solids and the second the liquid. Salt and sugar in a liquid are
+    dissolved and go with the liquid, unless rule {{ref:bind}} bound them. If the liquid's product has an amount
+    smaller than the liquid there is, the rest is thrown away when the verb is a discard, and taken up by the solids
+    otherwise (soaked mushrooms).</li>
+  <li class="r">If there is no solid or no liquid to tell apart, the machine does not guess: everything gets the first name, and it
+    is reported. Three or more products are handled the same way.</li>
+</ol>
+
+<h2 id="ledger">The dish and the ledger</h2>
+<ol class="rules">
+  <li class="r">The dish is what is in the container where the graph's last step ended.</li>
+  <li class="r">The ledger has one row for each ingredient pushed and one for each part taken from it. A row ends
+    <i>in the dish</i>, <i>thrown away</i>, <i>split</i> into its parts, as a <i>by-product</i> (it has a product name and did
+    not reach the dish), or <i>left in</i> a container.</li>
+  <li class="r">The last column says how far to trust the row:
+    <ul>
+      <li><i>incomplete</i>: no weight;</li>
+      <li><i>no kcal</i>: the ingredient is not in the table;</li>
+      <li><i>estimated</i>: the weight came from a weight of one or from a volume of a solid with no density, or it was
+        changed later by a yield, by boiling off, by liquid taken up, by a product's amount, or by splitting into parts;</li>
+      <li><i>as written</i>: everything else. That includes a volume turned into grams with a density from the table.</li>
+    </ul></li>
+  <li class="r">The dish line adds up the rows that end in the dish. Per serving uses <code>servings</code> from the front matter.
+    Rows with no weight or no kcal are left out and named.</li>
+</ol>
+
+<h2 id="ops">Ops</h2>
+<p>Each clause is shown as a short list of ops, in this order.</p>
+<div class="tablewrap"><table>
+  <tr><th>Op</th><th>Meaning</th></tr>
+  <tr><td class="nm"><code>NEW</code></td><td>A container is made</td></tr>
+  <tr><td class="nm"><code>USE</code></td><td>A tool, an appliance or paper is named; it holds nothing</td></tr>
+  <tr><td class="nm"><code>TRANSFER</code></td><td>Something that exists moves here: a reference, or the work so far</td></tr>
+  <tr><td class="nm"><code>REPEAT</code></td><td>The same, in a number of rounds</td></tr>
+  <tr><td class="nm"><code>STAYS</code></td><td>Something the clause names is already here, or is left where it is</td></tr>
+  <tr><td class="nm"><code>PUSH</code></td><td>A new ingredient enters with its weight</td></tr>
+  <tr><td class="nm"><code>PREP</code></td><td>A state taken from the ingredient's note</td></tr>
+  <tr><td class="nm"><code>BIND</code></td><td>Liquids become part of the solid</td></tr>
+  <tr><td class="nm"><code>APPLY</code></td><td>The action, with its class, state, heat, time and condition</td></tr>
+  <tr><td class="nm"><code>WAIT</code></td><td>Time passes</td></tr>
+  <tr><td class="nm"><code>EVAPORATE</code></td><td>A liquid boils off</td></tr>
+  <tr><td class="nm"><code>ABSORB</code></td><td>Something takes up liquid</td></tr>
+  <tr><td class="nm"><code>DISCARD</code></td><td>Something leaves the recipe</td></tr>
+  <tr><td class="nm"><code>LABEL</code></td><td>What is in the container gets a product name</td></tr>
+  <tr><td class="nm"><code>SPLIT</code></td><td>What is in the container becomes two products</td></tr>
+  <tr><td class="nm"><code>SINK</code></td><td>The dish is served</td></tr>
+  <tr><td class="nm"><code>CONFIGURE</code></td><td>Equipment is set up; no food is touched</td></tr>
+  <tr><td class="nm"><code>NOTE</code></td><td>Something the reader should know about this clause</td></tr>
+</table></div>
+
+<h2 id="verbs">The verb table</h2>
+<p>{{n_verbs}} verbs, enough for the recipes in this repo. The table is
+  <a href="https://github.com/cooklang/spec-2.0-demo/blob/main/src/tables.js"><code>src/tables.js</code></a>. <i>Touches</i> is
+  rule {{ref:marks}}.</p>
+<div class="tablewrap">{{verbs}}</div>

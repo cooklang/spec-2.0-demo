@@ -202,6 +202,7 @@ details.notes p { font-size: 13px; color: var(--board-soft); margin: 6px 0 0; }
 .machine h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; margin: 0 0 4px; }
 .machine .lead { margin: 6px 0 0; max-width: 80ch; font-size: 14px; color: var(--board-soft); }
 .machine .lead b { color: var(--board-ink); font-weight: 600; }
+.machine .lead a { color: var(--accent); }
 .machine .hint { margin: 0 0 10px; font-size: 13px; color: var(--board-soft); }
 button:disabled { opacity: .45; cursor: default; }
 .stepper { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
@@ -306,6 +307,7 @@ button:disabled { opacity: .45; cursor: default; }
         recipe one clause at a time: a backtick action and the tokens after it. Each container is a stack. Each ingredient keeps its weight, its
         kcal and the states it has been through. <b>Every number comes from a small made-up table</b> (<code>src/tables.js</code>): it shows the
         mechanism and is not nutrition data.</p>
+      <p class="lead more">More: <a href="rules.html">every rule the machine follows</a> · <a href="tables.html">the tables it needs to weigh a recipe</a> · <a href="issues.html">known issues</a></p>
     </div>
     <div class="stepper">
       <button id="m-back" type="button">◀ Back</button>
@@ -351,6 +353,7 @@ button:disabled { opacity: .45; cursor: default; }
         <li><code>-&gt; name</code> labels what is in the container. <code>-&gt; a + b</code> splits it: into the parts of an ingredient (eggs into yolks and whites) or into solids and liquid. <code>@&amp;name{}</code> moves it, and an amount moves part of it.</li>
         <li>The ledger follows the weight through what cooks off, what is soaked up and what is thrown away. A row marked <i>estimated</i> used a table value.</li>
       </ul>
+      <p>The full list is on the <a href="rules.html">rules page</a>. What comes out wrong is on <a href="issues.html">known issues</a>.</p>
     </section>
     <section class="panel">
       <h3>What the machine reports</h3>

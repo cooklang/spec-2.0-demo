@@ -101,7 +101,7 @@ running it.
 Three pages go with it. The build writes them, and fills in every count and list from
 `src/tables.js` and a run of every recipe:
 
-- [Machine rules](https://cooklang.github.io/spec-2.0-demo/rules.html): every rule the
+- [Machine rules](https://cooklang.github.io/spec-2.0-demo/rules.html): the rules the
   machine follows, numbered, with the verb table. The list below is the short version.
 - [Weight tables](https://cooklang.github.io/spec-2.0-demo/tables.html): the unit,
   density and weight-of-one tables it needs to turn amounts into grams, and what the
@@ -207,7 +207,7 @@ Drawing every example is a cheap way to test a proposal. These came out of it:
 
 ```
 index.html             the built page (open it, or serve it with GitHub Pages)
-rules.html             built: every rule the stack machine follows
+rules.html             built: the rules the stack machine follows
 tables.html            built: the tables the machine needs to weigh a recipe
 issues.html            built: what is known to come out wrong
 build.js               node build.js: inlines the parser, src/ and every recipe into index.html

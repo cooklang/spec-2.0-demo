@@ -16,7 +16,7 @@ const table = (head, rows, cls = []) => '<table><tr>' + head.map((h, i) => '<th'
 const uniq = list => [...new Set(list)];
 
 const PAGES = [
-  ['rules.html', 'Machine rules', 'Stack machine rules', 'Every rule the stack machine in the Cooklang spec 2.0 demo follows, in order.'],
+  ['rules.html', 'Machine rules', 'Stack machine rules', 'The rules the stack machine in the Cooklang spec 2.0 demo follows, in order.'],
   ['tables.html', 'Weight tables', 'Weight tables', 'The unit, density and weight-of-one tables the stack machine needs to turn recipe amounts into grams. Every number is illustrative.'],
   ['issues.html', 'Known issues', 'Known issues', 'What is known to come out wrong when the stack machine runs the recipes in the Cooklang spec 2.0 demo.'],
 ];

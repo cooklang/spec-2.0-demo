@@ -352,7 +352,8 @@ button:disabled { opacity: .45; cursor: default; }
       <h3>How the machine reads the file</h3>
       <ul>
         <li>It reads tokens and backtick actions, never the prose. A verb table says what an action does (combine, transform, transfer, discard, wait, serve) and the state it leaves: melted, beaten, baked.</li>
-        <li>A clause happens in the container it names. If it names none, it happens where its first product is, or where the line of steps was working. What the line was working on moves along.</li>
+        <li>The table also says what an action touches. Simmering or baking touches everything in the container. Frying or chopping touches what the clause names, and a liquid named beside a solid is what the solid cooks in. A cooking loss is taken once.</li>
+        <li>A clause happens in the container it names. If it names none, it happens where its first product is, or where the line of steps was working. What the line was working on moves along, unless the clause says what it moves (<code>`Remove` the @&amp;steaks{}</code>) or works on a named thing where it already is.</li>
         <li><code>-&gt; name</code> labels what is in the container. <code>-&gt; a + b</code> splits it: into the parts of an ingredient (eggs into yolks and whites) or into solids and liquid. <code>@&amp;name{}</code> moves it, and an amount moves part of it.</li>
         <li>The ledger follows the weight through what cooks off, what is soaked up and what is thrown away. A row marked <i>estimated</i> used a table value.</li>
       </ul>
@@ -1433,9 +1434,17 @@ window.wasm_bindgen = wasm_bindgen;</script>
   //   configure       sets up equipment and touches no food (preheat, cover)
   //   sink            serves the dish
   // state is the word the action leaves on what it touched; heat marks actions that need a
-  // container that can take heat.
+  // container that can take heat. marks says what it touches:
+  //   'all'    everything in the container: you cannot simmer half a pot. The default
+  //            for a combine.
+  //   'named'  what the clause names (`Beat` the @&eggs{}), or everything if it names
+  //            nothing (`Fry` on a #griddle{}). The default for the rest. With heat, a
+  //            liquid named beside a solid is what the solid cooks in, so it is left
+  //            alone: `Fry` the @garlic{} in the @oil{} fries the garlic.
+  //   'new'    only what the clause brings in (`Dissolve` the @miso{} in the dashi)
+  // solids marks actions whose liquid is never the thing acted on (soak, blanch).
   const verbs = {
-    'soak': { cls: 'combine', state: 'rehydrated' },
+    'soak': { cls: 'transform', state: 'soaked', solids: true },
     'strain': { cls: 'discard', phase: 'residue' },
     'drain': { cls: 'discard', phase: 'liquid' },
     'discard': { cls: 'discard', phase: 'patient' },
@@ -1445,7 +1454,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'keep': { cls: 'wait', heat: true },
     'rest': { cls: 'wait' },
     'cool': { cls: 'wait' },
-    'sweat': { cls: 'transform', state: 'sautéed', heat: true },
+    'sweat': { cls: 'transform', state: 'sweated', heat: true },
     'fry': { cls: 'transform', state: 'fried', heat: true },
     'toast': { cls: 'transform', state: 'toasted', heat: true },
     'deglaze': { cls: 'combine', heat: true },
@@ -1453,11 +1462,11 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'season': { cls: 'combine' },
     'stir': { cls: 'combine' },
     'mix': { cls: 'combine', state: 'mixed' },
-    'whisk': { cls: 'combine', state: 'whisked' },
+    'whisk': { cls: 'combine', state: 'whisked', marks: 'named' },
     'fold in': { cls: 'combine', state: 'folded' },
     'chop': { cls: 'transform-item', state: 'chopped' },
     'melt': { cls: 'transform', state: 'melted', heat: true },
-    'bake': { cls: 'transform', state: 'baked', heat: true },
+    'bake': { cls: 'transform', state: 'baked', heat: true, marks: 'all' },
     'prepare': { cls: 'configure' },
     'preheat': { cls: 'configure' },
     'cover': { cls: 'configure' },
@@ -1469,13 +1478,13 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'sauté': { cls: 'transform', state: 'sautéed', heat: true },
     'saute': { cls: 'transform', state: 'sautéed', heat: true },
     'stir in': { cls: 'combine' },
-    'reduce': { cls: 'transform', state: 'reduced', heat: true },
+    'reduce': { cls: 'transform', state: 'reduced', heat: true, marks: 'all' },
     'pour in': { cls: 'transfer' },
     'return': { cls: 'transfer' },
     'spoon': { cls: 'transfer' },
     'stir together': { cls: 'combine', state: 'mixed' },
     'set aside': { cls: 'wait' },
-    'whip': { cls: 'combine', state: 'whipped' },
+    'whip': { cls: 'combine', state: 'whipped', marks: 'named' },
     'fold': { cls: 'combine', state: 'folded' },
     'chill': { cls: 'wait' },
     'place': { cls: 'transfer' },
@@ -1483,7 +1492,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'peel': { cls: 'transform-item', state: 'peeled' },
     'lift': { cls: 'transfer' },
     'bring': { cls: 'transform', heat: true },
-    'blanch': { cls: 'transform', state: 'blanched', heat: true },
+    'blanch': { cls: 'transform', state: 'blanched', heat: true, solids: true },
     'rinse': { cls: 'transform-item', state: 'rinsed' },
     'char': { cls: 'transform', state: 'charred', heat: true },
     'slice': { cls: 'transform-item', state: 'sliced' },
@@ -1497,7 +1506,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'mound': { cls: 'combine' },
     'sprinkle': { cls: 'transfer' },
     'crack': { cls: 'combine' },
-    'beat': { cls: 'combine', state: 'beaten' },
+    'beat': { cls: 'combine', state: 'beaten', marks: 'named' },
     'incorporate': { cls: 'combine' },
     'wrap': { cls: 'configure' },
     'roll': { cls: 'transform', state: 'rolled' },
@@ -1520,10 +1529,10 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'brown': { cls: 'transform', state: 'browned', heat: true },
     'soften': { cls: 'transform', state: 'softened', heat: true },
     'bloom': { cls: 'transform', state: 'bloomed', heat: true },
-    'simmer': { cls: 'transform', state: 'simmered', heat: true },
+    'simmer': { cls: 'transform', state: 'simmered', heat: true, marks: 'all' },
     'finish': { cls: 'combine' },
     'line': { cls: 'transfer' },
-    'blind bake': { cls: 'transform', state: 'baked', heat: true },
+    'blind bake': { cls: 'transform', state: 'baked', heat: true, marks: 'all' },
     'rub': { cls: 'combine', state: 'rubbed' },
     'bring together': { cls: 'combine' },
     'roast': { cls: 'transform', state: 'roasted', heat: true },
@@ -1531,7 +1540,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'score': { cls: 'transform-item', state: 'scored' },
     'cold proof': { cls: 'wait' },
     'bulk ferment': { cls: 'wait' },
-    'stretch and fold': { cls: 'transform', state: 'folded' },
+    'stretch and fold': { cls: 'transform', state: 'folded', marks: 'all' },
     'fill': { cls: 'combine' },
     'stuff': { cls: 'combine' },
     'turn': { cls: 'transfer' },
@@ -1539,29 +1548,29 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'lower': { cls: 'transfer' },
     'spread': { cls: 'transfer' },
     'warm': { cls: 'transform', state: 'warmed', heat: true },
-    'dissolve': { cls: 'combine', state: 'dissolved' },
+    'dissolve': { cls: 'combine', state: 'dissolved', marks: 'new' },
     'activate': { cls: 'combine' },
     'combine': { cls: 'combine', state: 'combined' },
-    'knead': { cls: 'transform', state: 'kneaded' },
+    'knead': { cls: 'transform', state: 'kneaded', marks: 'all' },
     'prove': { cls: 'wait' },
     'retard': { cls: 'wait' },
-    'pound': { cls: 'transform', state: 'pounded' },
+    'pound': { cls: 'transform', state: 'pounded', marks: 'all' },
     'garnish': { cls: 'transfer' },
     'cut': { cls: 'transform-item', state: 'cut' },
-    'cook': { cls: 'transform', state: 'cooked', heat: true },
-    'boil': { cls: 'transform', state: 'boiled', heat: true },
-    'mash': { cls: 'transform', state: 'mashed' },
+    'cook': { cls: 'transform', state: 'cooked', heat: true, marks: 'all' },
+    'boil': { cls: 'transform', state: 'boiled', heat: true, marks: 'all' },
+    'mash': { cls: 'transform', state: 'mashed', marks: 'all' },
     'skim': { cls: 'discard', phase: 'solid' },
     'залейте': { cls: 'combine' },
     'доведите': { cls: 'transform', heat: true },
     'снимите пену': { cls: 'discard', phase: 'foam' },
-    'варите': { cls: 'transform', state: 'варёный', heat: true },
+    'варите': { cls: 'transform', state: 'сварено', heat: true, marks: 'all' },
     'выньте': { cls: 'transfer' },
     'выбросьте': { cls: 'discard', phase: 'patient' },
-    'нарежьте': { cls: 'transform-item', state: 'нарезанный' },
-    'обжарьте': { cls: 'transform', state: 'обжаренный', heat: true },
+    'нарежьте': { cls: 'transform-item', state: 'нарезано' },
+    'обжарьте': { cls: 'transform', state: 'обжарено', heat: true },
     'добавьте': { cls: 'transfer' },
-    'тушите': { cls: 'transform', state: 'тушёный', heat: true },
+    'тушите': { cls: 'transform', state: 'потушено', heat: true, marks: 'all' },
     'переложите': { cls: 'transfer' },
     'посолите': { cls: 'combine' },
     'снимите с огня': { cls: 'configure' },
@@ -1639,7 +1648,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
   // parts (what it splits into), volatile (it can boil off), dry (what is left when it
   // has), abv (alcohol by volume).
   const ingredients = {
-    'dried porcini': { phase: 'solid', kcal: 300, yields: {fry: 0.8}, states: {fry: 'cooked'} },
+    'dried porcini': { phase: 'solid', kcal: 300, yields: {fry: 0.8}, states: {soak: 'rehydrated'} },
     'hot water': { phase: 'liquid', volatile: true, kcal: 0, dry: 0 },
     'chicken stock': { phase: 'liquid', volatile: true, kcal: 7, dry: 0.03 },
     'vegetable stock': { phase: 'liquid', volatile: true, kcal: 5, dry: 0.02 },
@@ -1651,17 +1660,17 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'arborio rice': { phase: 'solid', kcal: 350, yields: {toast: 1}, absorbs: {add: 3}, states: {add: 'cooked'} },
     'dry white wine': { phase: 'liquid', density: 0.99, volatile: true, kcal: 82, dry: 0.02, abv: 0.12 },
     'parmesan': { phase: 'solid', kcal: 431 },
-    'salt': { phase: 'solid', kcal: 0 },
+    'salt': { phase: 'solid', soluble: true, kcal: 0 },
     'black pepper': { phase: 'solid', kcal: 251 },
     'flat-leaf parsley': { phase: 'solid', kcal: 36 },
     'unsalted butter': { phase: 'solid', kcal: 717 },
-    'sugar': { phase: 'solid', kcal: 387, density: 0.85 },
+    'sugar': { phase: 'solid', soluble: true, kcal: 387, density: 0.85 },
     'vanilla extract': { phase: 'liquid', kcal: 288, density: 0.88 },
     'fresh brewed espresso': { phase: 'liquid', volatile: true, kcal: 2, dry: 0.02 },
     'all-purpose flour': { phase: 'solid', kcal: 364, density: 0.53 },
     'cocoa powder': { phase: 'solid', kcal: 228, density: 0.5 },
     'baking soda': { phase: 'solid', kcal: 0 },
-    'table salt': { phase: 'solid', kcal: 0 },
+    'table salt': { phase: 'solid', soluble: true, kcal: 0 },
     'onions': { phase: 'solid', kcal: 40, unit_weight: 150, waste: 0.1 },
     'flour': { phase: 'solid', kcal: 364, density: 0.53 },
     'milk': { phase: 'liquid', volatile: true, kcal: 64, density: 1.03, dry: 0.12 },
@@ -1678,7 +1687,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'lime juice': { phase: 'liquid', kcal: 25 },
     'fish sauce': { phase: 'liquid', kcal: 35 },
     'thai chile': { phase: 'solid', kcal: 40, unit_weight: 5 },
-    'brown sugar': { phase: 'solid', kcal: 380, density: 0.9 },
+    'brown sugar': { phase: 'solid', soluble: true, kcal: 380, density: 0.9 },
     'oyster sauce': { phase: 'liquid', kcal: 51 },
     'soy sauce': { phase: 'liquid', kcal: 53 },
     'mushroom soy sauce': { phase: 'liquid', kcal: 53 },
@@ -1703,14 +1712,14 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'baby onions': { phase: 'solid', kcal: 40, unit_weight: 25, waste: 0.1, yields: {'sauté':0.85} },
     'tomatoes': { phase: 'solid', kcal: 18, unit_weight: 125 },
     'tomato purée': { phase: 'liquid', kcal: 82, density: 1.1 },
-    'sea salt': { phase: 'solid', kcal: 0 },
+    'sea salt': { phase: 'solid', soluble: true, kcal: 0 },
     'beef bones': { phase: 'solid', kcal: 0 },
     'onion': { phase: 'solid', kcal: 40, unit_weight: 150, waste: 0.1 },
     'ginger': { phase: 'solid', kcal: 80 },
     'beef brisket': { phase: 'solid', kcal: 155, yields: {simmer: 0.65} },
     'star anise': { phase: 'solid', kcal: 337, unit_weight: 1 },
     'coriander seeds': { phase: 'solid', kcal: 298, density: 0.5 },
-    'rock sugar': { phase: 'solid', kcal: 387 },
+    'rock sugar': { phase: 'solid', soluble: true, kcal: 387 },
     'rice noodles': { phase: 'solid', kcal: 109 },
     'beef sirloin': { phase: 'solid', kcal: 200 },
     'green onions': { phase: 'solid', kcal: 32, unit_weight: 15 },
@@ -1736,7 +1745,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'red bell peppers': { phase: 'solid', kcal: 31, unit_weight: 150 },
     'green olives': { phase: 'solid', kcal: 145 },
     'serrano peppers': { phase: 'solid', kcal: 32, unit_weight: 6 },
-    'kosher salt': { phase: 'solid', kcal: 0 },
+    'kosher salt': { phase: 'solid', soluble: true, kcal: 0 },
     'mustard seeds': { phase: 'solid', kcal: 508, density: 0.6 },
     'fennel seeds': { phase: 'solid', kcal: 345, density: 0.5 },
     'celery seeds': { phase: 'solid', kcal: 392, density: 0.6 },
@@ -1767,13 +1776,13 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'кости': { phase: 'solid', kcal: 0 },
     'вода': { phase: 'liquid', volatile: true, kcal: 0, dry: 0 },
     'лавровый лист': { phase: 'solid', kcal: 0, unit_weight: 0.2 },
-    'соль': { phase: 'solid', kcal: 0 },
+    'соль': { phase: 'solid', soluble: true, kcal: 0 },
     'лук': { phase: 'solid', kcal: 40, unit_weight: 120, waste: 0.1, yields: {'обжарьте':0.8} },
     'морковь': { phase: 'solid', kcal: 41, unit_weight: 80, waste: 0.1, yields: {'обжарьте':0.85} },
     'подсолнечное масло': { phase: 'liquid', kcal: 884, density: 0.92 },
     'свёкла': { phase: 'solid', kcal: 43, unit_weight: 200, waste: 0.15, yields: {'тушите':0.85} },
     'томатная паста': { phase: 'liquid', kcal: 82, density: 1.1 },
-    'сахар': { phase: 'solid', kcal: 387 },
+    'сахар': { phase: 'solid', soluble: true, kcal: 387 },
     'уксус': { phase: 'liquid', kcal: 18, volatile: true, dry: 0.05 },
     'картофель': { phase: 'solid', kcal: 77, unit_weight: 120, waste: 0.15 },
     'капуста': { phase: 'solid', kcal: 25, yields: {'варите':0.9} },
@@ -1787,12 +1796,12 @@ window.wasm_bindgen = wasm_bindgen;</script>
     'plain flour': { phase: 'solid', kcal: 364, density: 0.53 }, 'bread flour': { phase: 'solid', kcal: 361, density: 0.55 },
     'strong white flour': { phase: 'solid', kcal: 361, density: 0.55 }, 'whole wheat flour': { phase: 'solid', kcal: 340, density: 0.5 },
     'cornmeal': { phase: 'solid', kcal: 362, density: 0.6 }, 'bulgur': { phase: 'solid', kcal: 342, density: 0.6 },
-    'caster sugar': { phase: 'solid', kcal: 387, density: 0.85 }, 'icing sugar': { phase: 'solid', kcal: 389, density: 0.5 },
-    'palm sugar': { phase: 'solid', kcal: 380, density: 0.9 }, 'sucre': { phase: 'solid', kcal: 387 },
+    'caster sugar': { phase: 'solid', soluble: true, kcal: 387, density: 0.85 }, 'icing sugar': { phase: 'solid', kcal: 389, density: 0.5 },
+    'palm sugar': { phase: 'solid', soluble: true, kcal: 380, density: 0.9 }, 'sucre': { phase: 'solid', soluble: true, kcal: 387 },
     'double-acting baking powder': { phase: 'solid', kcal: 53, density: 0.9 },
     'instant yeast': { phase: 'solid', kcal: 325 }, 'active dry yeast': { phase: 'solid', kcal: 325 }, 'fresh yeast': { phase: 'solid', kcal: 105 },
     'active starter': { phase: 'solid', kcal: 180 },
-    'fine salt': { phase: 'solid', kcal: 0 }, 'fine sea salt': { phase: 'solid', kcal: 0 }, 'coarse salt': { phase: 'solid', kcal: 0 }, 'gros sel': { phase: 'solid', kcal: 0 },
+    'fine salt': { phase: 'solid', soluble: true, kcal: 0 }, 'fine sea salt': { phase: 'solid', soluble: true, kcal: 0 }, 'coarse salt': { phase: 'solid', soluble: true, kcal: 0 }, 'gros sel': { phase: 'solid', soluble: true, kcal: 0 },
     'cold butter': { phase: 'solid', kcal: 717 }, 'cheddar': { phase: 'solid', kcal: 403 }, 'gruyère': { phase: 'solid', kcal: 413 },
     'hard cheese': { phase: 'solid', kcal: 400 }, 'vegetarian hard cheese': { phase: 'solid', kcal: 400 },
     'double cream': { phase: 'liquid', kcal: 467 }, 'whipped cream': { phase: 'solid', kcal: 257 }, 'sour cream': { phase: 'solid', kcal: 193 },
@@ -2018,7 +2027,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
 
     // ---- reports: one line per kind, with the names collected
     const issues = { unknownVerb: new Set(), unknownWord: new Set(), noRow: new Set(), noQty: new Set(), unit: new Set(),
-      unnamed: new Set(), noAction: new Set(), cold: new Set(), twoHomes: new Set() };
+      unnamed: new Set(), noAction: new Set(), cold: new Set(), twoHomes: new Set(), listed: new Set(), carried: new Set() };
     const notes = [];
     const note = (level, msg) => { if (!notes.some(n => n.msg === msg)) notes.push({ level, msg, clause: cur ? cur.id : null }); };
 
@@ -2039,7 +2048,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       const m = Object.assign({
         id: nextId++, name: '', canon: '', ing: null, mass: null, kcal: null, states: [], terms: [],
         phase: (row && row.phase) || 'solid', label: null, memberOf: new Set(), container: null,
-        discarded: null, splitAt: null, joinedAt: null, shed: [], estimated: false, hidden: false, sub: false, optional: false, part: false,
+        discarded: null, splitAt: null, joinedAt: null, shed: [], lost: new Set(), estimated: false, hidden: false, sub: false, optional: false, part: false,
         parent: null, trace: [],
       }, o);
       m.row = row || {};
@@ -2053,6 +2062,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       const p = newMaterial({ name: m.name, canon: m.canon, ing: m.ing, mass: m.mass == null ? null : m.mass * frac, kcal: m.kcal == null ? null : m.kcal * frac,
         terms: m.terms, hidden: m.hidden, sub: m.sub, optional: m.optional, part: true, parent: m.id });
       p.states = m.states.slice(); p.label = m.label; p.memberOf = new Set(m.memberOf); p.estimated = m.estimated; p.phase = m.phase; p.joinedAt = m.joinedAt;
+      p.lost = new Set(m.lost); p.bound = m.bound;
       p.container = m.container; p.trace = m.trace.slice(); p.entryMass = null; p.entryKcal = null;
       if (m.mass != null) m.mass *= 1 - frac;
       if (m.kcal != null) m.kcal *= 1 - frac;
@@ -2067,6 +2077,9 @@ window.wasm_bindgen = wasm_bindgen;</script>
       if (q.value != null) products.get(key).declared = q;
       return products.get(key);
     }
+    // salt and sugar sitting in a liquid are dissolved in it and go where it goes,
+    // unless a dough or a bake has bound them
+    const wet = list => { const some = list.some(m => m.phase === 'liquid'); return m => m.phase === 'liquid' || (some && !!m.row.soluble && !m.bound); };
     const members = name => materials.filter(m => live(m) && m.memberOf.has(name.toLowerCase()));
     const setLabel = (m, name) => { m.label = name; m.memberOf.add(name.toLowerCase()); };
 
@@ -2124,7 +2137,8 @@ window.wasm_bindgen = wasm_bindgen;</script>
         return;
       }
       // two products: the solids first, the liquid second
-      const solids = at.filter(m => m.phase === 'solid'), liquids = at.filter(m => m.phase === 'liquid');
+      const isWet = wet(at);
+      const solids = at.filter(m => !isWet(m)), liquids = at.filter(isWet);
       const [pSolid, pLiquid] = prods;
       if (!solids.length || !liquids.length) {
         note('warn', 'Step ' + cur.stepNo + ' makes “' + pSolid.name + '” and “' + pLiquid.name + '”, but nothing in the tables says which part of what is in ' +
@@ -2161,6 +2175,19 @@ window.wasm_bindgen = wasm_bindgen;</script>
         }
       }
       for (const s of solids) if (!s.trace.length || s.trace[s.trace.length - 1].clause !== cur.id) trail(s, 'split: → “' + pSolid.name + '”');
+    }
+
+    // the ingredients behind a step in the parser's graph
+    const behind = new Map();
+    function upstream(k) {
+      if (behind.has(k)) return behind.get(k);
+      const set = new Set();
+      behind.set(k, set);
+      for (const i of (g.steps[k] && g.steps[k].inputs) || []) {
+        if (i.type === 'ingredient') set.add(i.ingredient);
+        else if (i.type === 'step') { for (const x of upstream(i.from)) set.add(x); for (const u of i.uses || []) if (u.ingredient_ref) set.add(u.ingredient); }
+      }
+      return set;
     }
 
     // ---- one clause
@@ -2255,7 +2282,9 @@ window.wasm_bindgen = wasm_bindgen;</script>
       }
       const liveRefs = refs.filter(x => x.group.length);
       const firstIng = tokens.find(t => t.kind === 'ing' && !t.nameless);
-      const first = firstIng ? liveRefs.find(x => x.use.ingredient === firstIng.index) : !tokens.some(t => t.kind === 'ing') ? liveRefs[0] : null;
+      let first = firstIng ? liveRefs.find(x => x.use.ingredient === firstIng.index) : !tokens.some(t => t.kind === 'ing') ? liveRefs[0] : null;
+      // some of an ingredient (@&salt{1/2%tsp}) is brought to the work; it does not move the work to it
+      if (first && first.isIng && first.q.value != null && line) first = null;
 
       if (!location && first) {
         const own = first.group[0].container;
@@ -2272,6 +2301,13 @@ window.wasm_bindgen = wasm_bindgen;</script>
         if (c.products.length && line) split(line, c.products, lex);
         return;
       }
+      if (!location && !line) {
+        // nothing says where, but the clause names a product that is all there is in its
+        // container (`Fold in` the @flour{} to the @&batter{}): work there
+        const whole = liveRefs.find(x => !x.isIng && x.q.value == null && new Set(x.group.map(m => m.container)).size === 1 &&
+          stack(x.group[0].container).every(m => x.group.includes(m)));
+        if (whole) { location = whole.group[0].container; rule = 'ref'; }
+      }
       if (!location) {
         if (line) { location = line; rule = 'line'; }
         else {
@@ -2283,12 +2319,13 @@ window.wasm_bindgen = wasm_bindgen;</script>
       }
       c.location = location.id;
       c.rule = rule;
-      const aside = ['discard', 'configure', 'sink'].includes(cls) && rule === 'ref' && line && line !== location;
+      const aside = (cls === 'discard' ? lex.phase === 'patient' : ['configure', 'sink'].includes(cls)) && rule === 'ref' && line && line !== location;
 
       const before = stack(location);
       if (rule === 'named' && location !== line && before.length) {
         const namedHere = new Set(liveRefs.flatMap(x => x.group));
-        const strangers = before.filter(m => !namedHere.has(m));
+        const mine = upstream(c.step);
+        const strangers = before.filter(m => !namedHere.has(m) && !mine.has(m.ing));
         if (strangers.length && !before.some(m => namedHere.has(m))) {
           for (const m of strangers) m.joinedAt = c.id;
           op('NOTE', location.id + ' still holds ' + describe(strangers) + ' from another line of steps');
@@ -2301,7 +2338,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       if (heat.length) location.heat = heat[heat.length - 1];
 
       // TRANSFER: what a reference names moves here; an amount takes part of it
-      const moved = [], stayed = [];
+      const moved = [], stayed = [], sources = new Set();
       for (const ref of liveRefs) {
         let group = ref.group;
         const total = group.reduce((s, m) => s + (m.mass || 0), 0);
@@ -2330,15 +2367,29 @@ window.wasm_bindgen = wasm_bindgen;</script>
         let text = ref.name + ' ' + amount + ': ' + srcs.map(s => s.id).join(', ') + ' → ' + location.id;
         if (rounds) text += ' in ' + rounds + ' rounds of ' + ref.q.text;
         op(rounds ? 'REPEAT' : 'TRANSFER', text);
-        for (const m of gone) { const from = m.container; m.container = location; trail(m, 'moved from ' + from.id + (rounds ? ' in ' + rounds + ' rounds' : '')); moved.push(m); }
+        for (const m of gone) {
+          const from = m.container; m.container = location; trail(m, 'moved from ' + from.id + (rounds ? ' in ' + rounds + ' rounds' : '')); moved.push(m); sources.add(from);
+          // an ingredient taken out by its own name is no longer part of what it was in
+          if (ref.isIng) { m.label = null; m.memberOf = new Set(); }
+        }
         for (const m of group) if (!gone.includes(m)) stayed.push(m);
       }
 
-      // the rest of the work so far follows the line into the container named now
-      if (!aside && line && line !== location) {
+      // the rest of the work so far follows the line: into the container named now, or
+      // to the thing it is combined with. `Drain` the @&vegetables{} is about the
+      // vegetables only, so what the line was working on stays where it is.
+      if (!aside && line && line !== location && (rule === 'named' || cls === 'combine' || cls === 'transfer')) {
         const carried = stack(line);
-        if (carried.length) {
+        if (carried.length && cls === 'transfer' && sources.has(line)) {
+          // `Remove` the @&steaks{} to a #plate{}: the clause says what moves, so the rest stays
+          op('STAYS', 'the rest of ' + line.id + ' (' + describe(carried) + '): the clause names what it moves');
+        } else if (carried.length) {
           op('TRANSFER', 'the work so far (' + describe(carried) + '): ' + line.id + ' → ' + location.id);
+          // the step brings food of its own to another container: was the earlier work meant to come?
+          if (rule === 'named' && c.first && (news.length || liveRefs.length)) {
+            op('NOTE', 'it comes along because step ' + c.stepNo + ' carries on from the step before');
+            issues.carried.add(c.id + ' (' + describe(carried) + ' → ' + location.id + ')');
+          }
           for (const m of carried) { m.container = location; trail(m, 'moved from ' + line.id + ' with the work so far'); }
         }
       }
@@ -2356,10 +2407,14 @@ window.wasm_bindgen = wasm_bindgen;</script>
         const mods = ing.modifiers || '';
         const terms = noteTerms(ing.note);
         const m = newMaterial({ name, canon, ing: n.index, mass: grams, kcal: grams != null && row && row.kcal != null ? grams * row.kcal / 100 : null, terms,
-          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est });
+          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est, viaList: n.fromList ? c.id : null });
         m.container = location;
+        // a note that says it was prepared: the state is the word that says how ("sliced thin" is sliced)
         const prep = terms.filter(t => T.prepTerms.some(p => t.toLowerCase().includes(p)));
-        if (prep.length) { op('PREP', name + ': ' + prep.join(', ') + ' (from its note)'); for (const p of prep) m.states.push(p.split(/\s+/).pop()); }
+        if (prep.length) {
+          op('PREP', name + ': ' + prep.join(', ') + ' (from its note)');
+          for (const t of prep) for (const w of t.split(/[^\p{L}\p{M}-]+/u)) if (w && T.prepTerms.some(p => w.toLowerCase().includes(p)) && !m.states.includes(w)) m.states.push(w);
+        }
         const tag = (m.hidden ? ' (hidden: not on the shopping list)' : '') + (sub ? ' (a recipe of its own)' : '') + (m.optional ? ' (optional)' : '') + (n.fromList ? ' (from the ingredient list)' : '');
         op('PUSH', name + ' ' + fmtG(grams) + ' → ' + location.id + tag);
         trail(m, 'entered as ' + (q.text || 'no amount') + (terms.length ? ' (' + terms.join(', ') + ')' : ''), fmtG(grams) + ' · ' + fmtKcal(m.kcal));
@@ -2380,10 +2435,32 @@ window.wasm_bindgen = wasm_bindgen;</script>
       // APPLY
       const at = stack(location);
       const named = pushed.concat(moved, stayed);
-      let patient;
-      if (cls === 'transform-item') patient = named;
-      else if (cls === 'discard') patient = pushed.concat(moved);
-      else patient = at;
+      const patient = cls === 'discard' ? pushed.concat(moved) : at;
+
+      // bound: once it is kneaded, baked or set, the liquids are part of the solid
+      const binds = T.bindingStates.includes(lex.state) || at.some(m => T.bindingStates.includes(m.row.states && m.row.states[v.verb]));
+      if (binds) {
+        const bound = at.filter(m => m.phase === 'liquid');
+        for (const m of at) m.bound = true;
+        for (const m of bound) { m.phase = 'solid'; trail(m, 'bound into the ' + (lex.state || 'mass') + ': it counts as solid from here'); }
+        if (bound.length) op('BIND', describe(bound) + ' → part of the solid (' + (lex.state || v.verb) + ')');
+      }
+
+      // what the action touches (see `marks` in the verb table)
+      const scope = lex.marks || (cls === 'combine' ? 'all' : 'named');
+      let touched;
+      if (scope === 'all') touched = at;
+      else if (scope === 'new') touched = pushed.length || moved.length ? pushed.concat(moved) : stayed;
+      else {
+        const solids = named.filter(m => m.phase === 'solid');
+        const medium = lex.heat || lex.solids;             // the liquid is what the solids cook or soak in
+        touched = !named.length ? at.filter(m => !lex.solids || m.phase === 'solid') : medium && solids.length ? solids : named;
+      }
+      // an ingredient from a section's list has no token in the step, so the machine
+      // cannot tell whether the step's first action is done to it
+      const listed = pushed.filter(m => m.viaList === c.id);
+      if (listed.length && lex.state && cls !== 'transfer') { touched = touched.filter(m => !listed.includes(m)); issues.listed.add(c.stepNo); }
+      touched = new Set(touched);
       if ((cls === 'combine' || cls === 'transfer') && before.length) {
         // one thing now: it keeps a name only if everything already there had the same one
         const labels = new Set(before.map(m => m.label));
@@ -2406,24 +2483,17 @@ window.wasm_bindgen = wasm_bindgen;</script>
       const why = desc + (heat.length ? ' · heat ' + heat.join(', ') : '') + (duration ? ' · ' + fmtMin(duration) : '') + (halt ? ' · ' + halt : '');
       if (cls !== 'none') for (const m of patient) {
         if (['wait', 'configure', 'sink'].includes(cls)) { if (!pushed.includes(m)) trail(m, why); continue; }
-        const isNamed = named.includes(m) || !named.length;
+        if (!touched.has(m) || m.states.includes('boiled off')) continue;
         const result = [];
+        // a cooking loss is the whole raw-to-cooked figure: taken once, however long it cooks
         const y = m.row.yields && m.row.yields[v.verb];
-        if (y != null && y !== 1 && m.mass != null) {
-          const was = m.mass; m.mass *= y; m.estimated = true;
+        if (y != null && y !== 1 && m.mass != null && !m.lost.has(v.verb)) {
+          const was = m.mass; m.mass *= y; m.estimated = true; m.lost.add(v.verb);
           result.push(fmtG(was) + ' → ' + fmtG(m.mass) + ' (keeps ' + Math.round(y * 100) + '%)');
         }
-        const state = isNamed && m.phase === 'solid' ? (m.row.states && m.row.states[v.verb]) || lex.state : null;
+        const state = (m.row.states && m.row.states[v.verb]) || lex.state;
         if (state && !m.states.includes(state)) { m.states.push(state); result.push(state); }
-        if (isNamed || result.length) trail(m, why, result.join(' · '));
-      }
-
-      // bound: once it is kneaded, baked or set, the liquids are part of the solid
-      const binds = T.bindingStates.includes(lex.state) || at.some(m => T.bindingStates.includes(m.row.states && m.row.states[v.verb]));
-      if (binds) {
-        const bound = at.filter(m => m.phase === 'liquid');
-        for (const m of bound) { m.phase = 'solid'; trail(m, 'bound into the ' + (lex.state || 'mass') + ': it counts as solid from here'); }
-        if (bound.length) op('BIND', describe(bound) + ' → part of the solid (' + (lex.state || v.verb) + ')');
+        trail(m, why, result.join(' · '));
       }
       // "until evaporated": what was just poured in boils off
       for (const h of halting) if (h.cls.includes('mass ratio') && /evaporated/i.test(h.text)) {
@@ -2465,7 +2535,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       if (cls === 'discard' && c.products.length < 2) {
         const phase = lex.phase;
         const victims = phase === 'patient' ? liveRefs.flatMap(x => x.group).filter(m => moved.includes(m) || stayed.includes(m))
-          : (moved.length ? moved : at).filter(m => m.phase === phase);
+          : (moved.length ? moved : at).filter(phase === 'liquid' ? wet(moved.length ? moved : at) : m => m.phase === phase);
         if (!victims.length) op('DISCARD', 'nothing: ' + (phase === 'patient' ? 'the clause names nothing to throw away' : 'the tables know no ' + phase + ' in ' + location.id));
         for (const m of victims) {
           op('DISCARD', m.name + ' ' + fmtG(m.mass) + ' from ' + location.id);
@@ -2571,7 +2641,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
       list.forEach((c, i) => {
         Object.assign(c, { id: stepNo + (list.length > 1 ? String.fromCharCode(97 + i) : ''), step: k, stepNo, section: sec.name || '',
           newSection: i === 0 && lastSection !== gs.section && !!sec.name, echo: c.echo.replace(/\s+/g, ' ').trim(),
-          ops: [], extra: i === 0 ? extra : [], products: i === list.length - 1 ? prods : [], location: null, verb: '', cls: '', params: [] });
+          ops: [], first: i === 0, extra: i === 0 ? extra : [], products: i === list.length - 1 ? prods : [], location: null, verb: '', cls: '', params: [] });
         clause(c, step);
         if (i === list.length - 1 && gs.section_product != null && r.products[gs.section_product] && line) {
           cur = c;
@@ -2591,12 +2661,15 @@ window.wasm_bindgen = wasm_bindgen;</script>
     if (!rootEnd) for (let k = stepEnd.length - 1; k >= 0 && !rootEnd; k--) rootEnd = stepEnd[k];
     dishName = dishName || meta.title || 'the dish';
     const inDish = new Set(rootEnd ? stack(rootEnd).map(m => m.id) : []);
+    const byId = new Map(materials.map(m => [m.id, m]));
+    const rootOf = m => { let x = m; while (x.parent != null && byId.get(x.parent)) x = byId.get(x.parent); return x === m ? null : x.id; };
     const rows = materials.map(m => {
       const ends = m.discarded != null ? { kind: 'discarded', text: 'thrown away at ' + m.discarded }
         : m.splitAt != null ? { kind: 'split', text: 'split at ' + m.splitAt }
         : inDish.has(m.id) ? { kind: 'dish', text: 'in the dish' }
         : m.label ? { kind: 'by-product', text: 'by-product: ' + m.label } : { kind: 'left', text: 'left in ' + (m.container ? m.container.id : '?') };
-      return { id: m.id, name: m.name, canon: m.canon, ing: m.ing, part: m.part, hidden: m.hidden, optional: m.optional, sub: m.sub,
+      if (m.shed.length) ends.text += '; ' + fmtG(m.shed.reduce((s, x) => s + x.g, 0)) + ' thrown away at ' + m.shed.map(x => x.clause).join(', ');
+      return { id: m.id, name: m.name, canon: m.canon, ing: m.ing, part: m.part, root: rootOf(m), hidden: m.hidden, optional: m.optional, sub: m.sub,
         entry: m.entryMass, exit: m.mass, kcal: m.kcal, states: m.states.slice(), ends, joinedAt: m.joinedAt,
         confidence: m.mass == null ? 'incomplete' : m.kcal == null ? 'no kcal' : m.estimated ? 'estimated' : 'as written', trace: m.trace };
     });
@@ -2616,6 +2689,8 @@ window.wasm_bindgen = wasm_bindgen;</script>
     if (issues.unknownVerb.size) reports.push({ level: 'warn', msg: 'Actions the verb table does not know, run as a plain transform: ' + list(issues.unknownVerb) + '.' });
     if (issues.unknownWord.size) reports.push({ level: 'info', msg: 'Words inside backticks that are not a heat level, a temperature, a lid or a duration: ' + list(issues.unknownWord) + '.' });
     if (issues.unnamed.size) reports.push({ level: 'info', msg: steps(issues.unnamed) + (issues.unnamed.size > 1 ? ' start' : ' starts') + ' a line and name' + (issues.unnamed.size > 1 ? '' : 's') + ' no container, so the machine made one. Name it with #bowl{}.' });
+    if (issues.listed.size) reports.push({ level: 'info', msg: steps(issues.listed) + (issues.listed.size > 1 ? ' take' : ' takes') + ' ingredients from a section’s list, with no token for them in the step. The machine puts them in, but it cannot tell which of them the step’s first action is done to, so that action marks none of them.' });
+    if (issues.carried.size) reports.push({ level: 'info', msg: 'A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: ' + list(issues.carried) + '. If the step starts a separate job, give the earlier result a name (-> name) and it stays where it is.' });
     if (issues.twoHomes.size) reports.push({ level: 'info', msg: 'Things from two containers meet with no container named (' + list(issues.twoHomes) + '); the machine works where the first one is.' });
     if (issues.cold.size) reports.push({ level: 'info', msg: 'Heat in a container the cookware table does not mark as heatable: ' + list(issues.cold) + '.' });
     if (issues.noRow.size) reports.push({ level: 'warn', msg: 'Not in the ingredient table, so no kcal: ' + list(issues.noRow) + '.' });
@@ -2676,7 +2751,7 @@ window.wasm_bindgen = wasm_bindgen;</script>
 
   const WHY = {
     named: 'the clause names this container',
-    ref: 'the first thing the clause names is here',
+    ref: 'what the clause names is here',
     line: 'the line of steps is working here',
     new: 'no container is named, so the machine made one',
   };

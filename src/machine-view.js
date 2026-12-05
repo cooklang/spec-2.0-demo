@@ -15,7 +15,7 @@
 
   const WHY = {
     named: 'the clause names this container',
-    ref: 'the first thing the clause names is here',
+    ref: 'what the clause names is here',
     line: 'the line of steps is working here',
     new: 'no container is named, so the machine made one',
   };

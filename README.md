@@ -110,14 +110,25 @@ running it.
 - **A verb table says what an action does:** combine, transform, transfer, discard, wait
   or serve, and the state it leaves (melted, beaten, baked). That is the list of
   transformations each ingredient goes through.
+- **The table also says what an action touches.** Simmering, baking or mixing touches
+  everything in the container. Frying, searing or chopping touches what the clause
+  names, or everything if it names nothing; a liquid named beside a solid is what the
+  solid cooks in (`` `Fry` the @garlic{} in the @oil{} `` fries the garlic). Dissolving
+  touches only what the clause brings in.
 - **Where a clause happens:** in the container it names; else where the first product
   it names is; else where its line of steps was working; else in a container the machine
-  makes and reports. What the line was working on moves along with it.
+  makes and reports. What the line was working on moves along with it, with two
+  exceptions: a transfer that names what it moves (`` `Remove` the @&steaks{} to a
+  #plate{} ``) leaves the rest, and a clause that works on a named thing where it already
+  is (`` `Drain` the @&vegetables{} ``) leaves the line alone. Some of an ingredient
+  (`@&salt{1/2%tsp}`) is brought to the work and never moves the work to it.
 - **`-> name` labels the stack; `-> a + b` splits it,** by the parts of one ingredient
   (eggs into yolks and whites) or into solids and liquid. With no table entry to go by,
   the machine says so and does not guess.
 - **The ledger follows the weight** through cooking yields, what boils off (`~{evaporated}`),
-  what is soaked up, and what is drained or thrown away, and adds up the dish.
+  what is soaked up, and what is drained or thrown away, and adds up the dish. A cooking
+  yield is the whole raw-to-cooked figure, so an ingredient takes it once. Salt and sugar
+  in a liquid leave with the liquid, until a dough or a bake has bound them.
 
 **Every number is made up.** `src/tables.js` holds the verb table, the cookware words and
 about 230 ingredients with rough kcal, densities, unit weights and yields, enough for the
@@ -125,11 +136,23 @@ recipes here. They show the mechanism. They are not nutrition data.
 
 ### What running the recipes shows about the rules
 
-- **Rule 9's cost becomes physical.** In *Handmade Pasta Carbonara* the egg mix carries on
-  from the guanciale step, so the machine moves the guanciale into the bowl with the eggs.
+- **A step carries on from the one before it, and food comes along that the cook would
+  leave where it is.** In *One-Pot Miso Soup* step 1 cuts the tofu on a board and step 2
+  puts water in a saucepan; the graph feeds step 1 into step 2, so the tofu is in the
+  saucepan from then on. *Pho Bo* puts the blanched bones on the tray with the onion,
+  *Handmade Pasta Carbonara* moves the guanciale into the bowl with the eggs, and in
+  *Green Mole with Chayote* the poblano leaves the blender to simmer with the tomatillos
+  and is never blended. The same rule is right in *Chicken Stock*, where "the bones" go
+  into the stockpot without a token. The machine reports each such move (11 in 10 of the
+  recipes here); naming what the earlier step made (`-> name`) stops it.
 - **Rule 25 takes food back out.** *Carbonara*'s `@&eggs{3}` takes three of the four eggs
   out of the pasta dough. *Mushroom Risotto*'s `@&butter{30%g}` asks for 30 g of the 20 g
-  already in the pan. Both were written to mean more.
+  already in the pan. *Steak au Poivre*'s `@&salt{1/2%tsp}` takes salt off the steaks for
+  the sauce, and *Giardiniera*'s second `@&kosher salt{}` finds none, because the first
+  lot went down the sink with the soaking water. All were written to mean more.
+- **An ingredient list says what a section uses, not which step uses it.** *Thai Green
+  Curry* lists the paste ingredients and names them in prose only, so all thirteen arrive
+  at the first step and the machine cannot tell that only three of them are toasted.
 - **A container can join what the graph keeps apart.** *Giardiniera* pours the brine into
   `#&pint jars{}`, where the spiced vegetables already are. The chart lists them under
   *also makes*, because the step names the jars and not what is in them. *Ratatouille*
@@ -193,6 +216,8 @@ test/sweep.js          npm test: every recipe under every choice and toggle
 test/machine.js        npm test: the machine on the same runs; what reaches the dish
                        against the graph; half-typed source; the omelette op by op
                        against test/golden/ (--update rewrites it)
+test/progressions.js   npm test: what happens to single ingredients (states, weight, where
+                       they end), against expectations written from the recipes
 test/graphs.js         node test/graphs.js [name]: each recipe's graph and reports
 test/parity.js         npm run parity: the parser's graphs, dishes, by-products and swaps
                        against the first JS reading
@@ -221,7 +246,9 @@ drawing a product used by two later steps as a real fork (it is a "from step N" 
 The machine is JavaScript on top of the parser's JSON, not part of the parser. It runs
 optional actions (`` `Garnish?` ``) as if they were on, reads verb-first languages only
 (a German "Zwiebeln `hacken`" would hang the onions on the wrong action), and knows
-nothing about sub-recipes beyond their name.
+nothing about sub-recipes beyond their name. `` `Strain` `` throws nothing away unless
+the step names what is kept and what is left (`-> a + b`), so the bones of *Chicken Stock*
+stay in the stock.
 
 The parser branch is a draft that tracks the proposals and is not released. Not there
 yet:

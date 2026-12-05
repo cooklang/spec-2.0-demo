@@ -186,7 +186,7 @@
 
     // ---- reports: one line per kind, with the names collected
     const issues = { unknownVerb: new Set(), unknownWord: new Set(), noRow: new Set(), noQty: new Set(), unit: new Set(),
-      unnamed: new Set(), noAction: new Set(), cold: new Set(), twoHomes: new Set() };
+      unnamed: new Set(), noAction: new Set(), cold: new Set(), twoHomes: new Set(), listed: new Set(), carried: new Set() };
     const notes = [];
     const note = (level, msg) => { if (!notes.some(n => n.msg === msg)) notes.push({ level, msg, clause: cur ? cur.id : null }); };
 
@@ -207,7 +207,7 @@
       const m = Object.assign({
         id: nextId++, name: '', canon: '', ing: null, mass: null, kcal: null, states: [], terms: [],
         phase: (row && row.phase) || 'solid', label: null, memberOf: new Set(), container: null,
-        discarded: null, splitAt: null, joinedAt: null, shed: [], estimated: false, hidden: false, sub: false, optional: false, part: false,
+        discarded: null, splitAt: null, joinedAt: null, shed: [], lost: new Set(), estimated: false, hidden: false, sub: false, optional: false, part: false,
         parent: null, trace: [],
       }, o);
       m.row = row || {};
@@ -221,6 +221,7 @@
       const p = newMaterial({ name: m.name, canon: m.canon, ing: m.ing, mass: m.mass == null ? null : m.mass * frac, kcal: m.kcal == null ? null : m.kcal * frac,
         terms: m.terms, hidden: m.hidden, sub: m.sub, optional: m.optional, part: true, parent: m.id });
       p.states = m.states.slice(); p.label = m.label; p.memberOf = new Set(m.memberOf); p.estimated = m.estimated; p.phase = m.phase; p.joinedAt = m.joinedAt;
+      p.lost = new Set(m.lost); p.bound = m.bound;
       p.container = m.container; p.trace = m.trace.slice(); p.entryMass = null; p.entryKcal = null;
       if (m.mass != null) m.mass *= 1 - frac;
       if (m.kcal != null) m.kcal *= 1 - frac;
@@ -235,6 +236,9 @@
       if (q.value != null) products.get(key).declared = q;
       return products.get(key);
     }
+    // salt and sugar sitting in a liquid are dissolved in it and go where it goes,
+    // unless a dough or a bake has bound them
+    const wet = list => { const some = list.some(m => m.phase === 'liquid'); return m => m.phase === 'liquid' || (some && !!m.row.soluble && !m.bound); };
     const members = name => materials.filter(m => live(m) && m.memberOf.has(name.toLowerCase()));
     const setLabel = (m, name) => { m.label = name; m.memberOf.add(name.toLowerCase()); };
 
@@ -292,7 +296,8 @@
         return;
       }
       // two products: the solids first, the liquid second
-      const solids = at.filter(m => m.phase === 'solid'), liquids = at.filter(m => m.phase === 'liquid');
+      const isWet = wet(at);
+      const solids = at.filter(m => !isWet(m)), liquids = at.filter(isWet);
       const [pSolid, pLiquid] = prods;
       if (!solids.length || !liquids.length) {
         note('warn', 'Step ' + cur.stepNo + ' makes “' + pSolid.name + '” and “' + pLiquid.name + '”, but nothing in the tables says which part of what is in ' +
@@ -329,6 +334,19 @@
         }
       }
       for (const s of solids) if (!s.trace.length || s.trace[s.trace.length - 1].clause !== cur.id) trail(s, 'split: → “' + pSolid.name + '”');
+    }
+
+    // the ingredients behind a step in the parser's graph
+    const behind = new Map();
+    function upstream(k) {
+      if (behind.has(k)) return behind.get(k);
+      const set = new Set();
+      behind.set(k, set);
+      for (const i of (g.steps[k] && g.steps[k].inputs) || []) {
+        if (i.type === 'ingredient') set.add(i.ingredient);
+        else if (i.type === 'step') { for (const x of upstream(i.from)) set.add(x); for (const u of i.uses || []) if (u.ingredient_ref) set.add(u.ingredient); }
+      }
+      return set;
     }
 
     // ---- one clause
@@ -423,7 +441,9 @@
       }
       const liveRefs = refs.filter(x => x.group.length);
       const firstIng = tokens.find(t => t.kind === 'ing' && !t.nameless);
-      const first = firstIng ? liveRefs.find(x => x.use.ingredient === firstIng.index) : !tokens.some(t => t.kind === 'ing') ? liveRefs[0] : null;
+      let first = firstIng ? liveRefs.find(x => x.use.ingredient === firstIng.index) : !tokens.some(t => t.kind === 'ing') ? liveRefs[0] : null;
+      // some of an ingredient (@&salt{1/2%tsp}) is brought to the work; it does not move the work to it
+      if (first && first.isIng && first.q.value != null && line) first = null;
 
       if (!location && first) {
         const own = first.group[0].container;
@@ -440,6 +460,13 @@
         if (c.products.length && line) split(line, c.products, lex);
         return;
       }
+      if (!location && !line) {
+        // nothing says where, but the clause names a product that is all there is in its
+        // container (`Fold in` the @flour{} to the @&batter{}): work there
+        const whole = liveRefs.find(x => !x.isIng && x.q.value == null && new Set(x.group.map(m => m.container)).size === 1 &&
+          stack(x.group[0].container).every(m => x.group.includes(m)));
+        if (whole) { location = whole.group[0].container; rule = 'ref'; }
+      }
       if (!location) {
         if (line) { location = line; rule = 'line'; }
         else {
@@ -451,12 +478,13 @@
       }
       c.location = location.id;
       c.rule = rule;
-      const aside = ['discard', 'configure', 'sink'].includes(cls) && rule === 'ref' && line && line !== location;
+      const aside = (cls === 'discard' ? lex.phase === 'patient' : ['configure', 'sink'].includes(cls)) && rule === 'ref' && line && line !== location;
 
       const before = stack(location);
       if (rule === 'named' && location !== line && before.length) {
         const namedHere = new Set(liveRefs.flatMap(x => x.group));
-        const strangers = before.filter(m => !namedHere.has(m));
+        const mine = upstream(c.step);
+        const strangers = before.filter(m => !namedHere.has(m) && !mine.has(m.ing));
         if (strangers.length && !before.some(m => namedHere.has(m))) {
           for (const m of strangers) m.joinedAt = c.id;
           op('NOTE', location.id + ' still holds ' + describe(strangers) + ' from another line of steps');
@@ -469,7 +497,7 @@
       if (heat.length) location.heat = heat[heat.length - 1];
 
       // TRANSFER: what a reference names moves here; an amount takes part of it
-      const moved = [], stayed = [];
+      const moved = [], stayed = [], sources = new Set();
       for (const ref of liveRefs) {
         let group = ref.group;
         const total = group.reduce((s, m) => s + (m.mass || 0), 0);
@@ -498,15 +526,29 @@
         let text = ref.name + ' ' + amount + ': ' + srcs.map(s => s.id).join(', ') + ' → ' + location.id;
         if (rounds) text += ' in ' + rounds + ' rounds of ' + ref.q.text;
         op(rounds ? 'REPEAT' : 'TRANSFER', text);
-        for (const m of gone) { const from = m.container; m.container = location; trail(m, 'moved from ' + from.id + (rounds ? ' in ' + rounds + ' rounds' : '')); moved.push(m); }
+        for (const m of gone) {
+          const from = m.container; m.container = location; trail(m, 'moved from ' + from.id + (rounds ? ' in ' + rounds + ' rounds' : '')); moved.push(m); sources.add(from);
+          // an ingredient taken out by its own name is no longer part of what it was in
+          if (ref.isIng) { m.label = null; m.memberOf = new Set(); }
+        }
         for (const m of group) if (!gone.includes(m)) stayed.push(m);
       }
 
-      // the rest of the work so far follows the line into the container named now
-      if (!aside && line && line !== location) {
+      // the rest of the work so far follows the line: into the container named now, or
+      // to the thing it is combined with. `Drain` the @&vegetables{} is about the
+      // vegetables only, so what the line was working on stays where it is.
+      if (!aside && line && line !== location && (rule === 'named' || cls === 'combine' || cls === 'transfer')) {
         const carried = stack(line);
-        if (carried.length) {
+        if (carried.length && cls === 'transfer' && sources.has(line)) {
+          // `Remove` the @&steaks{} to a #plate{}: the clause says what moves, so the rest stays
+          op('STAYS', 'the rest of ' + line.id + ' (' + describe(carried) + '): the clause names what it moves');
+        } else if (carried.length) {
           op('TRANSFER', 'the work so far (' + describe(carried) + '): ' + line.id + ' → ' + location.id);
+          // the step brings food of its own to another container: was the earlier work meant to come?
+          if (rule === 'named' && c.first && (news.length || liveRefs.length)) {
+            op('NOTE', 'it comes along because step ' + c.stepNo + ' carries on from the step before');
+            issues.carried.add(c.id + ' (' + describe(carried) + ' → ' + location.id + ')');
+          }
           for (const m of carried) { m.container = location; trail(m, 'moved from ' + line.id + ' with the work so far'); }
         }
       }
@@ -524,10 +566,14 @@
         const mods = ing.modifiers || '';
         const terms = noteTerms(ing.note);
         const m = newMaterial({ name, canon, ing: n.index, mass: grams, kcal: grams != null && row && row.kcal != null ? grams * row.kcal / 100 : null, terms,
-          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est });
+          hidden: mods.includes('HIDDEN'), optional: mods.includes('OPT'), sub, estimated: !!est, viaList: n.fromList ? c.id : null });
         m.container = location;
+        // a note that says it was prepared: the state is the word that says how ("sliced thin" is sliced)
         const prep = terms.filter(t => T.prepTerms.some(p => t.toLowerCase().includes(p)));
-        if (prep.length) { op('PREP', name + ': ' + prep.join(', ') + ' (from its note)'); for (const p of prep) m.states.push(p.split(/\s+/).pop()); }
+        if (prep.length) {
+          op('PREP', name + ': ' + prep.join(', ') + ' (from its note)');
+          for (const t of prep) for (const w of t.split(/[^\p{L}\p{M}-]+/u)) if (w && T.prepTerms.some(p => w.toLowerCase().includes(p)) && !m.states.includes(w)) m.states.push(w);
+        }
         const tag = (m.hidden ? ' (hidden: not on the shopping list)' : '') + (sub ? ' (a recipe of its own)' : '') + (m.optional ? ' (optional)' : '') + (n.fromList ? ' (from the ingredient list)' : '');
         op('PUSH', name + ' ' + fmtG(grams) + ' → ' + location.id + tag);
         trail(m, 'entered as ' + (q.text || 'no amount') + (terms.length ? ' (' + terms.join(', ') + ')' : ''), fmtG(grams) + ' · ' + fmtKcal(m.kcal));
@@ -548,10 +594,32 @@
       // APPLY
       const at = stack(location);
       const named = pushed.concat(moved, stayed);
-      let patient;
-      if (cls === 'transform-item') patient = named;
-      else if (cls === 'discard') patient = pushed.concat(moved);
-      else patient = at;
+      const patient = cls === 'discard' ? pushed.concat(moved) : at;
+
+      // bound: once it is kneaded, baked or set, the liquids are part of the solid
+      const binds = T.bindingStates.includes(lex.state) || at.some(m => T.bindingStates.includes(m.row.states && m.row.states[v.verb]));
+      if (binds) {
+        const bound = at.filter(m => m.phase === 'liquid');
+        for (const m of at) m.bound = true;
+        for (const m of bound) { m.phase = 'solid'; trail(m, 'bound into the ' + (lex.state || 'mass') + ': it counts as solid from here'); }
+        if (bound.length) op('BIND', describe(bound) + ' → part of the solid (' + (lex.state || v.verb) + ')');
+      }
+
+      // what the action touches (see `marks` in the verb table)
+      const scope = lex.marks || (cls === 'combine' ? 'all' : 'named');
+      let touched;
+      if (scope === 'all') touched = at;
+      else if (scope === 'new') touched = pushed.length || moved.length ? pushed.concat(moved) : stayed;
+      else {
+        const solids = named.filter(m => m.phase === 'solid');
+        const medium = lex.heat || lex.solids;             // the liquid is what the solids cook or soak in
+        touched = !named.length ? at.filter(m => !lex.solids || m.phase === 'solid') : medium && solids.length ? solids : named;
+      }
+      // an ingredient from a section's list has no token in the step, so the machine
+      // cannot tell whether the step's first action is done to it
+      const listed = pushed.filter(m => m.viaList === c.id);
+      if (listed.length && lex.state && cls !== 'transfer') { touched = touched.filter(m => !listed.includes(m)); issues.listed.add(c.stepNo); }
+      touched = new Set(touched);
       if ((cls === 'combine' || cls === 'transfer') && before.length) {
         // one thing now: it keeps a name only if everything already there had the same one
         const labels = new Set(before.map(m => m.label));
@@ -574,24 +642,17 @@
       const why = desc + (heat.length ? ' · heat ' + heat.join(', ') : '') + (duration ? ' · ' + fmtMin(duration) : '') + (halt ? ' · ' + halt : '');
       if (cls !== 'none') for (const m of patient) {
         if (['wait', 'configure', 'sink'].includes(cls)) { if (!pushed.includes(m)) trail(m, why); continue; }
-        const isNamed = named.includes(m) || !named.length;
+        if (!touched.has(m) || m.states.includes('boiled off')) continue;
         const result = [];
+        // a cooking loss is the whole raw-to-cooked figure: taken once, however long it cooks
         const y = m.row.yields && m.row.yields[v.verb];
-        if (y != null && y !== 1 && m.mass != null) {
-          const was = m.mass; m.mass *= y; m.estimated = true;
+        if (y != null && y !== 1 && m.mass != null && !m.lost.has(v.verb)) {
+          const was = m.mass; m.mass *= y; m.estimated = true; m.lost.add(v.verb);
           result.push(fmtG(was) + ' → ' + fmtG(m.mass) + ' (keeps ' + Math.round(y * 100) + '%)');
         }
-        const state = isNamed && m.phase === 'solid' ? (m.row.states && m.row.states[v.verb]) || lex.state : null;
+        const state = (m.row.states && m.row.states[v.verb]) || lex.state;
         if (state && !m.states.includes(state)) { m.states.push(state); result.push(state); }
-        if (isNamed || result.length) trail(m, why, result.join(' · '));
-      }
-
-      // bound: once it is kneaded, baked or set, the liquids are part of the solid
-      const binds = T.bindingStates.includes(lex.state) || at.some(m => T.bindingStates.includes(m.row.states && m.row.states[v.verb]));
-      if (binds) {
-        const bound = at.filter(m => m.phase === 'liquid');
-        for (const m of bound) { m.phase = 'solid'; trail(m, 'bound into the ' + (lex.state || 'mass') + ': it counts as solid from here'); }
-        if (bound.length) op('BIND', describe(bound) + ' → part of the solid (' + (lex.state || v.verb) + ')');
+        trail(m, why, result.join(' · '));
       }
       // "until evaporated": what was just poured in boils off
       for (const h of halting) if (h.cls.includes('mass ratio') && /evaporated/i.test(h.text)) {
@@ -633,7 +694,7 @@
       if (cls === 'discard' && c.products.length < 2) {
         const phase = lex.phase;
         const victims = phase === 'patient' ? liveRefs.flatMap(x => x.group).filter(m => moved.includes(m) || stayed.includes(m))
-          : (moved.length ? moved : at).filter(m => m.phase === phase);
+          : (moved.length ? moved : at).filter(phase === 'liquid' ? wet(moved.length ? moved : at) : m => m.phase === phase);
         if (!victims.length) op('DISCARD', 'nothing: ' + (phase === 'patient' ? 'the clause names nothing to throw away' : 'the tables know no ' + phase + ' in ' + location.id));
         for (const m of victims) {
           op('DISCARD', m.name + ' ' + fmtG(m.mass) + ' from ' + location.id);
@@ -739,7 +800,7 @@
       list.forEach((c, i) => {
         Object.assign(c, { id: stepNo + (list.length > 1 ? String.fromCharCode(97 + i) : ''), step: k, stepNo, section: sec.name || '',
           newSection: i === 0 && lastSection !== gs.section && !!sec.name, echo: c.echo.replace(/\s+/g, ' ').trim(),
-          ops: [], extra: i === 0 ? extra : [], products: i === list.length - 1 ? prods : [], location: null, verb: '', cls: '', params: [] });
+          ops: [], first: i === 0, extra: i === 0 ? extra : [], products: i === list.length - 1 ? prods : [], location: null, verb: '', cls: '', params: [] });
         clause(c, step);
         if (i === list.length - 1 && gs.section_product != null && r.products[gs.section_product] && line) {
           cur = c;
@@ -759,12 +820,15 @@
     if (!rootEnd) for (let k = stepEnd.length - 1; k >= 0 && !rootEnd; k--) rootEnd = stepEnd[k];
     dishName = dishName || meta.title || 'the dish';
     const inDish = new Set(rootEnd ? stack(rootEnd).map(m => m.id) : []);
+    const byId = new Map(materials.map(m => [m.id, m]));
+    const rootOf = m => { let x = m; while (x.parent != null && byId.get(x.parent)) x = byId.get(x.parent); return x === m ? null : x.id; };
     const rows = materials.map(m => {
       const ends = m.discarded != null ? { kind: 'discarded', text: 'thrown away at ' + m.discarded }
         : m.splitAt != null ? { kind: 'split', text: 'split at ' + m.splitAt }
         : inDish.has(m.id) ? { kind: 'dish', text: 'in the dish' }
         : m.label ? { kind: 'by-product', text: 'by-product: ' + m.label } : { kind: 'left', text: 'left in ' + (m.container ? m.container.id : '?') };
-      return { id: m.id, name: m.name, canon: m.canon, ing: m.ing, part: m.part, hidden: m.hidden, optional: m.optional, sub: m.sub,
+      if (m.shed.length) ends.text += '; ' + fmtG(m.shed.reduce((s, x) => s + x.g, 0)) + ' thrown away at ' + m.shed.map(x => x.clause).join(', ');
+      return { id: m.id, name: m.name, canon: m.canon, ing: m.ing, part: m.part, root: rootOf(m), hidden: m.hidden, optional: m.optional, sub: m.sub,
         entry: m.entryMass, exit: m.mass, kcal: m.kcal, states: m.states.slice(), ends, joinedAt: m.joinedAt,
         confidence: m.mass == null ? 'incomplete' : m.kcal == null ? 'no kcal' : m.estimated ? 'estimated' : 'as written', trace: m.trace };
     });
@@ -784,6 +848,8 @@
     if (issues.unknownVerb.size) reports.push({ level: 'warn', msg: 'Actions the verb table does not know, run as a plain transform: ' + list(issues.unknownVerb) + '.' });
     if (issues.unknownWord.size) reports.push({ level: 'info', msg: 'Words inside backticks that are not a heat level, a temperature, a lid or a duration: ' + list(issues.unknownWord) + '.' });
     if (issues.unnamed.size) reports.push({ level: 'info', msg: steps(issues.unnamed) + (issues.unnamed.size > 1 ? ' start' : ' starts') + ' a line and name' + (issues.unnamed.size > 1 ? '' : 's') + ' no container, so the machine made one. Name it with #bowl{}.' });
+    if (issues.listed.size) reports.push({ level: 'info', msg: steps(issues.listed) + (issues.listed.size > 1 ? ' take' : ' takes') + ' ingredients from a section’s list, with no token for them in the step. The machine puts them in, but it cannot tell which of them the step’s first action is done to, so that action marks none of them.' });
+    if (issues.carried.size) reports.push({ level: 'info', msg: 'A step carries on from the one before it, so what that step made comes along, also when the step names another container and brings food of its own: ' + list(issues.carried) + '. If the step starts a separate job, give the earlier result a name (-> name) and it stays where it is.' });
     if (issues.twoHomes.size) reports.push({ level: 'info', msg: 'Things from two containers meet with no container named (' + list(issues.twoHomes) + '); the machine works where the first one is.' });
     if (issues.cold.size) reports.push({ level: 'info', msg: 'Heat in a container the cookware table does not mark as heatable: ' + list(issues.cold) + '.' });
     if (issues.noRow.size) reports.push({ level: 'warn', msg: 'Not in the ingredient table, so no kcal: ' + list(issues.noRow) + '.' });

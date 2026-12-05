@@ -4,7 +4,7 @@
        NEW small bowl
        PUSH dried porcini 10 g → small bowl
        PUSH hot water 100 g → small bowl (hidden: not on the shopping list)
-       APPLY soak (combine; leaves it rehydrated) · 15 min
+       APPLY soak (transform; leaves it soaked) · 15 min
        SPLIT small bowl by phase: “soaked porcini” (solids) + “soaking liquid” (liquid)
        ABSORB 20 g of hot water into “soaked porcini” (80 g of liquid is left, as the recipe says)
 2a   `Melt medium` butter in a frying pan over medium heat and
@@ -87,7 +87,7 @@
        LABEL serving plate → “omelette”
 
 LEDGER
-  dried porcini                     10 g    24 g    30 kcal  rehydrated → cooked → folded       in the dish · estimated
+  dried porcini                     10 g    24 g    30 kcal  rehydrated → fried → folded        in the dish · estimated
   hot water                        100 g    80 g     0 kcal  -                                  thrown away at 8a · as written
   butter                            15 g    15 g   108 kcal  melted → fried → folded            in the dish · as written
   garlic                             4 g     4 g     6 kcal  halved → fried                     thrown away at 5a · estimated

@@ -346,7 +346,8 @@ button:disabled { opacity: .45; cursor: default; }
       <h3>How the machine reads the file</h3>
       <ul>
         <li>It reads tokens and backtick actions, never the prose. A verb table says what an action does (combine, transform, transfer, discard, wait, serve) and the state it leaves: melted, beaten, baked.</li>
-        <li>A clause happens in the container it names. If it names none, it happens where its first product is, or where the line of steps was working. What the line was working on moves along.</li>
+        <li>The table also says what an action touches. Simmering or baking touches everything in the container. Frying or chopping touches what the clause names, and a liquid named beside a solid is what the solid cooks in. A cooking loss is taken once.</li>
+        <li>A clause happens in the container it names. If it names none, it happens where its first product is, or where the line of steps was working. What the line was working on moves along, unless the clause says what it moves (<code>`Remove` the @&amp;steaks{}</code>) or works on a named thing where it already is.</li>
         <li><code>-&gt; name</code> labels what is in the container. <code>-&gt; a + b</code> splits it: into the parts of an ingredient (eggs into yolks and whites) or into solids and liquid. <code>@&amp;name{}</code> moves it, and an amount moves part of it.</li>
         <li>The ledger follows the weight through what cooks off, what is soaked up and what is thrown away. A row marked <i>estimated</i> used a table value.</li>
       </ul>

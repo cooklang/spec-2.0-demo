@@ -15,8 +15,8 @@ under *Not done*), compiled to WebAssembly and inlined into `index.html`.
 
 **Try it:** https://cooklang.github.io/spec-2.0-demo/, or open `index.html` in a browser.
 It is one static file (about 2 MB, most of it the parser) and works offline, except
-for the web fonts. Pick a recipe, switch its choices, or press *Edit source* and
-type: the chart redraws as you go.
+for the web fonts. Pick a recipe, switch its choices, or edit the text beside the
+chart: it redraws as you type.
 
 Under the chart the same recipe runs on a small [stack machine](#the-stack-machine):
 step through it and watch each container fill, each ingredient change state, and the
@@ -281,6 +281,10 @@ yet:
 
 The page was checked in Chrome. It starts the parser synchronously on load, which takes
 a moment on a slow phone.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
 
 ## Credits
 

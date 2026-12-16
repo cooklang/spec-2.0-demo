@@ -1,6 +1,6 @@
 <title>Cooklang Recipe Flow</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Cooklang recipes drawn as flow charts from the spec 2.0 product syntax: -> name and @&name{}. Pick a recipe, switch its choices, or edit the source and watch the chart redraw.">
+<meta name="description" content="Plain-text Cooklang recipes drawn as flow charts. Proposed marks say what each step makes, so the chart knows which step feeds which. Edit the recipe and the chart redraws.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cooklang">
 <meta property="og:title" content="Cooklang Recipe Flow">
@@ -71,6 +71,8 @@ code { font-family: var(--font-mono); font-size: .9em; }
 header.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
 header.bar h1 { font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: -.01em; margin: 0; }
 header.bar h1 small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--ink-soft); margin-top: 2px; }
+.intro { margin: 0; max-width: 100ch; font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.intro a { color: var(--accent); }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin-left: auto; }
 .field { display: grid; gap: 3px; font-size: 13px; color: var(--ink-soft); }
 .field span { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
@@ -93,9 +95,24 @@ button[aria-pressed="true"] { background: var(--line); color: #fff; border-color
 
 
 /* ---- source editor ---- */
-.source { display: grid; gap: 8px; }
-.source textarea { width: 100%; min-height: 300px; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; resize: vertical; }
+/* beside the chart on a wide screen, where it stays in view while the chart scrolls; above it on a narrow one */
+.work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.source { display: grid; gap: 8px; min-width: 0; }
+.source textarea { width: 100%; height: 230px; min-height: 120px; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; resize: vertical; }
 .source .row { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
+
+.key { margin: 2px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 13px; color: var(--ink-soft); align-items: baseline; }
+.key dt { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); white-space: nowrap; }
+.key dd { margin: 0; }
+.key .was { grid-column: 1 / -1; }
+.key a { color: var(--accent); }
+@media (min-width: 700px) and (max-width: 1359px) { .key { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
+@media (min-width: 1360px) {   /* below this the widest charts would not fit beside the text */
+  .wrap.with-source { max-width: 1560px; }
+  .with-source .work { grid-template-columns: clamp(320px, 23vw, 400px) minmax(0, 1fr); }
+  .with-source .source { position: sticky; top: 16px; }
+  .with-source .source textarea { height: clamp(220px, calc(100vh - 430px), 620px); }
+}
 
 /* ---- the board ---- */
 /* the chart scrolls sideways inside the board; the page never does */
@@ -282,23 +299,37 @@ button:disabled { opacity: .45; cursor: default; }
 }
 </style>
 
-<div class="wrap">
+<div class="wrap with-source" id="wrap">
   <header class="bar">
-    <h1>Cooklang Recipe Flow<small>Recipes drawn from the graph that <code>-&gt; name</code> and <code>@&amp;name{}</code> spell out (spec proposal 0027)</small></h1>
+    <h1>Cooklang Recipe Flow</h1>
     <div class="controls">
       <label class="field" for="recipe"><span>Recipe</span><select id="recipe"></select></label>
       <div id="choices"></div>
-      <button id="edit" type="button" aria-pressed="false" aria-controls="source">Edit source</button>
+      <button id="edit" type="button" aria-expanded="true" aria-controls="source">Hide source</button>
       <a class="repo" href="https://github.com/cooklang/spec-2.0-demo">Code on GitHub</a>
     </div>
   </header>
 
-  <section class="source" id="source" hidden>
+  <p class="intro"><a href="https://cooklang.org">Cooklang</a> is a plain-text format for recipes: you write the steps as sentences and mark the
+    ingredients, cookware and timers. This demo tries out new marks that say what each step makes, so a program can tell which step feeds which
+    and draw the recipe as a chart. The new marks are <a href="#proposals">proposals</a>, not part of Cooklang yet.</p>
+
+  <div class="work">
+  <section class="source" id="source" aria-label="Recipe source">
     <textarea id="src" spellcheck="false" aria-label="Recipe source in Cooklang"></textarea>
     <div class="row"><button id="reset" type="button">Revert to example</button><span>The chart redraws as you type.</span></div>
+    <dl class="key">
+      <dt>-&gt; batter</dt><dd>names what the step makes</dd>
+      <dt>@&amp;batter{}</dt><dd>uses it in a later step</dd>
+      <dt>`Fold`</dt><dd>the step's action</dd>
+      <dt>@butter{}|@oil{}</dt><dd>one or the other</dd>
+      <dd class="was">These four are proposed. <code>@</code> ingredients, <code>#</code> cookware and <code>~</code> timers are
+        <a href="https://cooklang.org/docs/spec/">Cooklang today</a>.</dd>
+    </dl>
   </section>
 
   <article class="plate" id="plate"></article>
+  </div>
 
   <section class="plate machine" id="machine" aria-labelledby="machine-title">
     <div>
@@ -333,7 +364,7 @@ button:disabled { opacity: .45; cursor: default; }
         <li>The right-hand column is the longest line to the dish; everything else flows into it from the left. A product used twice is drawn once; the second use shows <i>“from step N”</i>.</li>
         <li>Steps with nothing going in at the top of the recipe (grease the tin, preheat) sit above the chart. Bold words are the step actions written in backticks.</li>
       </ul>
-      <p>Your browser parses each recipe with <a href="https://github.com/cooklang/cooklang-rs/tree/spec-2.0">cooklang-rs</a>
+      <p id="proposals">Your browser parses each recipe with <a href="https://github.com/cooklang/cooklang-rs/tree/spec-2.0">cooklang-rs</a>
         (the <code>spec-2.0</code> branch) compiled to WebAssembly.
         The syntax is in three open proposals to the Cooklang spec:
         <a href="https://github.com/cooklang/spec/pull/165">0027 products</a>,
@@ -502,12 +533,26 @@ const COOKLANG_WASM = '/*__WASM_B64__*/';
     drawMachine(parsed);
   }
 
+  // where the source sits above the chart its box is short: start it at the first step, past the front matter
+  function showSteps() {
+    src.scrollTop = 0;
+    const text = src.value, front = /^---\n[\s\S]*?\n---\n+/.exec(text);
+    if (!front || matchMedia('(min-width: 1360px)').matches) return;
+    const height = src.style.height;
+    src.style.height = '0'; src.style.minHeight = '0';
+    src.value = front[0].trimEnd();
+    const y = src.scrollHeight;
+    src.value = text; src.style.height = height; src.style.minHeight = '';
+    src.scrollTop = y;
+  }
+
   function load(i) {
     current = i;
     stop(); pos = 0; touched = false;
     try { history.replaceState(null, '', '#' + CookDag.slug(RECIPES[i].name)); } catch (e) {}
     selection = { choices: {}, toggles: {} };
     src.value = RECIPES[i].src;
+    showSteps();
     sel.value = String(i);
     draw();
   }
@@ -522,7 +567,8 @@ const COOKLANG_WASM = '/*__WASM_B64__*/';
   $('edit').addEventListener('click', () => {
     const open = $('source').hidden;
     $('source').hidden = !open;
-    $('edit').setAttribute('aria-pressed', String(open));
+    $('wrap').classList.toggle('with-source', open);
+    $('edit').setAttribute('aria-expanded', String(open));
     $('edit').textContent = open ? 'Hide source' : 'Edit source';
   });
   $('reset').addEventListener('click', () => load(current));
@@ -530,6 +576,7 @@ const COOKLANG_WASM = '/*__WASM_B64__*/';
   src.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 180); });
 
   const fromHash = () => {
+    if (location.hash === '#proposals') return current;   // the intro's link down the page, not a recipe
     const h = decodeURIComponent(location.hash.slice(1));
     const i = RECIPES.findIndex(r => CookDag.slug(r.name) === h);
     return i < 0 ? 0 : i;
